@@ -7,6 +7,7 @@ void main() {
   final docFiles = <File>[
     File('AGENTS.md'),
     File('CLAUDE.md'),
+    File('README.md'),
     File('.github/copilot-instructions.md'),
   ];
 

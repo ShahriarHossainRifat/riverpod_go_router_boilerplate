@@ -7,9 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [2.0.0+1] - 2026-12-11
 
-- Initial boilerplate release
+### Changed (Breaking)
+- Migrated routing from manual `AppRoute` enum to `go_router_builder` (`@TypedGoRoute` + `StatefulShellRoute.indexedStack` with adaptive `NavigationBar`/`NavigationRail`).
+- Replaced `ApiClient` runtime `_isVoidType` check with explicit `decode` callbacks and `*NoContent` methods.
+- Removed hand-rolled `CacheDatabase`, `CacheInterceptor`, `RetryInterceptor`, and hard-coupled optional packages (Firebase suite, biometrics, notifications, permissions, in-app review, `reactive_forms`, `lottie`, `flutter_animate`, `drift`, `sqlite3_flutter_libs`, `retry`); replaced with `AppObservability` and `AppFlags` seams.
+- Replaced Bash-only `scripts/*.sh` and `Makefile` with cross-platform Dart CLIs in `tool/`.
+
+### Added
+- `AppTokens` (`ThemeExtension`) semantic design tokens and `context.tokens`.
+- Bounded Riverpod 3 `ProviderScope.retry` policy (`appProviderRetry`) and `AppProviderObserver`.
+- Cross-platform verification and scaffolding CLI: `tool/verify.dart`, `tool/boundaries.dart`, `tool/docs_truth.dart`, `tool/token_lint.dart`, `tool/rename.dart`, `tool/feature.dart`.
+- Single-truth `AGENTS.md`, pointer shims (`CLAUDE.md`, `.github/copilot-instructions.md`), `.agents/skills/` workflows, and `.agents/memory/decisions/` ADR template.
+- CI `clone-rename-proof` job verifying `rename -> pub get -> build_runner -> verify` on every PR.
+
+### Fixed
+- Fixed `appRouterProvider` recreating `GoRouter` on session changes (now driven via `refreshListenable` + `ref.listen`).
+- Fixed `AuthInterceptor` single-flight token refresh (plain `Interceptor` + dedicated `retryDio` + retry-once guard) and added recursive credential redaction to `LoggingInterceptor`.
+- Fixed `SplashPage.initState` and `AuthNotifier.build` synchronous provider mutations, `AuthNotifier` `late final` rebuild crash, `LoginPage` strong-password login lockouts, global `TextButton` infinite width, and `AppButton` compact-width overflow.
+- Decoupled `core/` from `app/` and `features/` (0 boundary violations) and eliminated all 131 analyzer infos under `--fatal-infos --fatal-warnings`.
 
 ## [1.0.0] - 2026-01-17
 
