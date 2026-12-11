@@ -18,6 +18,7 @@ Future<void> main(List<String> args) async {
       'test',
       'tool',
     ]),
+    if (checkGen) const _Step('gen_l10n', 'flutter', ['gen-l10n']),
     if (checkGen)
       const _Step('build_runner', 'dart', ['run', 'build_runner', 'build']),
     if (checkGen)

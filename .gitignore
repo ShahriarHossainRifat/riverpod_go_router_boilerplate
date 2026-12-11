@@ -49,3 +49,13 @@ app.*.map.json
 /android/app/release
 /android/local.properties
 /android/**/GeneratedPluginRegistrant.java
+
+# Secrets & Signing
+*.jks
+*.keystore
+key.properties
+*.p8
+*.p12
+*.mobileprovision
+.env*
+!.env.example

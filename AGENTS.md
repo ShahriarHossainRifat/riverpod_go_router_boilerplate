@@ -36,5 +36,11 @@ Detailed procedures live in `.agents/skills/`.
 4. **Backend Integration:** Follow `.agents/skills/backend-contract/SKILL.md` for OpenAPI, backend-repo, or sample-JSON inputs.
 5. **Non-Skippable Verification:** Follow `.agents/skills/verify-app/SKILL.md`. A task is **NOT DONE** until `dart run tool/verify.dart` exits `0` after the final edit. Never weaken or delete existing tests to make checks pass.
 
-## 5. Android Quirks
+## 5. Git & Release Law (Mirrors `.github/workflows/ci.yml`)
+- **Branches:** Work on `feat/<name>`, `fix/<name>`, or `chore/<name>` branches (PRs → `dev`; `dev` → `main` only for releases with updated `pubspec.yaml` + `CHANGELOG.md`).
+- **Worktrees:** Use `git worktree add ../wt-<task> -b <branch>` for parallel/isolated tasks; clean up with `git worktree remove` after merge.
+- **Commits:** Atomic Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`) only after `dart run tool/verify.dart` exits `0`. Never touch unrelated dirty files or commit secrets/keystores.
+- **Approval Required:** Always ask before `git push`, `git commit --amend`, `git rebase`, force-push, or destructive resets.
+
+## 6. Android Quirks
 - Keep `android.builtInKotlin=false`, `kotlin.incremental=false`, and `android.uniquePackageNames=false` in `android/gradle.properties` for AGP 9 / Windows compatibility.
