@@ -17,20 +17,20 @@ dependencies:
   # ─────────────────────────────────────────────────────────────────────────────
   flutter_riverpod: ^3.4.3
   riverpod_annotation: ^4.0.7
-  flutter_hooks: ^0.21.3
+  flutter_hooks: ^0.21.4
   hooks_riverpod: ^3.4.3
 
   # ─────────────────────────────────────────────────────────────────────────────
   # NAVIGATION
   # ─────────────────────────────────────────────────────────────────────────────
-  go_router: ^18.0.2
+  go_router: ^18.2.0
 
   # ─────────────────────────────────────────────────────────────────────────────
   # NETWORKING & API
   # ─────────────────────────────────────────────────────────────────────────────
   dio: ^5.11.1
   native_dio_adapter: ^1.8.0 # Uses Cronet (Android) / NSURLSession (iOS) for HTTP/3 & Brotli
-  connectivity_plus: ^7.0.0
+  connectivity_plus: ^7.3.2
   retry: ^3.1.2
 
   # ─────────────────────────────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ dependencies:
   # DATABASE & OFFLINE CACHING (Drift - SQLite)
   # ─────────────────────────────────────────────────────────────────────────────
   drift: ^2.35.2
-  sqlite3_flutter_libs: ^0.5.42
+  sqlite3_flutter_libs: ^0.6.0+eol
 
   # ─────────────────────────────────────────────────────────────────────────────
   # BIOMETRIC AUTHENTICATION
@@ -60,10 +60,10 @@ dependencies:
   # FIREBASE SUITE (Crashlytics, Analytics, Performance, Remote Config)
   # ─────────────────────────────────────────────────────────────────────────────
   firebase_core: ^4.15.0
-  firebase_crashlytics: ^5.4.0
-  firebase_analytics: ^12.6.0
-  firebase_performance: ^0.11.6
-  firebase_remote_config: ^6.7.0
+  firebase_crashlytics: ^5.4.1
+  firebase_analytics: ^12.6.1
+  firebase_performance: ^0.11.7
+  firebase_remote_config: ^6.7.1
 
   # ─────────────────────────────────────────────────────────────────────────────
   # DEEP LINKING
@@ -73,7 +73,7 @@ dependencies:
   # ─────────────────────────────────────────────────────────────────────────────
   # PERMISSIONS
   # ─────────────────────────────────────────────────────────────────────────────
-  permission_handler: ^12.0.3
+  permission_handler: ^13.1.1
 
   # ─────────────────────────────────────────────────────────────────────────────
   # IN-APP REVIEW
@@ -83,8 +83,8 @@ dependencies:
   # ─────────────────────────────────────────────────────────────────────────────
   # NOTIFICATIONS
   # ─────────────────────────────────────────────────────────────────────────────
-  flutter_local_notifications: ^22.3.1
-  timezone: ^0.11.1 # Required for scheduled notifications
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2 # Required for scheduled notifications
   # Note: App icon badges are handled via:
   # - iOS: APNS payload from server (badge field in push notification)
   # - Android: Notification dots (automatic with Android 8.0+)
@@ -101,13 +101,13 @@ dependencies:
   # ─────────────────────────────────────────────────────────────────────────────
   # UI & UX
   # ─────────────────────────────────────────────────────────────────────────────
-  cupertino_icons: ^1.0.9
-  flutter_svg: ^2.3.0
-  cached_network_image: ^3.4.1
-  shimmer: ^3.0.0
-  gap: ^3.0.1
+  cupertino_icons: ^2.0.0
+  flutter_svg: ^2.5.1
+  cached_network_image: ^4.1.1
+  shimmer: ^4.0.0
+  gap: ^3.1.0
   flutter_animate: ^4.5.2
-  lottie: ^3.6.1
+  lottie: ^3.8.2
 
   # ─────────────────────────────────────────────────────────────────────────────
   # UTILITIES
@@ -128,12 +128,12 @@ dev_dependencies:
   # ─────────────────────────────────────────────────────────────────────────────
   # LINTING & ANALYSIS
   # ─────────────────────────────────────────────────────────────────────────────
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0
 
   # ─────────────────────────────────────────────────────────────────────────────
   # CODE GENERATION
   # ─────────────────────────────────────────────────────────────────────────────
-  build_runner: ^2.16.2
+  build_runner: ^2.17.1
   riverpod_generator: ^4.0.9
   drift_dev: ^2.35.1
   freezed: ^4.0.2
