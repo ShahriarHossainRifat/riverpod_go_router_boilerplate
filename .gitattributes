@@ -1,2 +1,3 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normalize text files to LF across Windows/macOS/Linux to match Dart/Flutter tooling
+* text=auto eol=lf
+*.bat text eol=crlf
