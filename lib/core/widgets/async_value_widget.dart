@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_go_router_boilerplate/core/core.dart';
 
-/// A widget that renders loading, error, or data states
-/// for a Riverpod [AsyncValue].
-///
-/// Simplifies handling common async UI patterns.
+/// Renders loading, error, or data states for a Riverpod [AsyncValue].
 class AsyncValueWidget<T> extends StatelessWidget {
   /// Creates an [AsyncValueWidget].
   const new({
@@ -48,31 +45,19 @@ class AsyncValueWidget<T> extends StatelessWidget {
   }
 }
 
-/// A widget that displays a centered loading indicator.
-///
-/// By default uses a Lottie animation for a polished look.
-/// Set [useLottie] to false to use a simple CircularProgressIndicator.
+/// Centered loading indicator with optional message.
 class LoadingWidget extends StatelessWidget {
   /// Creates a [LoadingWidget].
-  const new({
-    super.key,
-    this.size = AppConstants.lottieAnimationSize,
-    this.strokeWidth = 3.0,
-    this.message,
-    this.useLottie = true,
-  });
+  const new({super.key, this.size = 36, this.strokeWidth = 3, this.message});
 
-  /// Size of the loading indicator.
+  /// Diameter of the progress indicator.
   final double size;
 
-  /// Stroke width of the loading indicator (when not using Lottie).
+  /// Stroke width of the progress indicator.
   final double strokeWidth;
 
-  /// Optional message displayed below the indicator.
+  /// Optional label shown below the indicator.
   final String? message;
-
-  /// Whether to use Lottie animation instead of CircularProgressIndicator.
-  final bool useLottie;
 
   @override
   Widget build(BuildContext context) {
@@ -82,22 +67,11 @@ class LoadingWidget extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (useLottie)
-            LottieAnimationWidget(
-              assetPath: Assets.loadingAnimation,
-              size: size,
-              fallback: SizedBox(
-                width: size,
-                height: size,
-                child: CircularProgressIndicator(strokeWidth: strokeWidth),
-              ),
-            )
-          else
-            SizedBox(
-              width: size,
-              height: size,
-              child: CircularProgressIndicator(strokeWidth: strokeWidth),
-            ),
+          SizedBox(
+            width: size,
+            height: size,
+            child: CircularProgressIndicator(strokeWidth: strokeWidth),
+          ),
           if (message != null) ...[
             const VerticalSpace.md(),
             Text(
@@ -112,10 +86,7 @@ class LoadingWidget extends StatelessWidget {
   }
 }
 
-/// A widget that displays an error message with an optional retry action.
-///
-/// Named `AppErrorWidget` to avoid collision with Flutter's built-in `ErrorWidget`.
-/// By default uses a Lottie animation for a polished look.
+/// Error state widget with optional retry action.
 class AppErrorWidget extends StatelessWidget {
   /// Creates an [AppErrorWidget].
   const new({
@@ -123,21 +94,12 @@ class AppErrorWidget extends StatelessWidget {
     super.key,
     this.onRetry,
     this.icon = Icons.error_outline,
-    this.useLottie = true,
-    this.animationSize = AppConstants.lottieAnimationSize,
   });
 
   /// Builds an [AppErrorWidget] from an error object.
-  factory fromError({
-    required Object error,
-    VoidCallback? onRetry,
-    bool useLottie = true,
-  }) {
-    return AppErrorWidget(
-      message: error.toString(),
-      onRetry: onRetry,
-      useLottie: useLottie,
-    );
+  factory fromError({required Object error, VoidCallback? onRetry}) {
+    final message = error is AppException ? error.message : error.toString();
+    return AppErrorWidget(message: message, onRetry: onRetry);
   }
 
   /// Error message to display.
@@ -146,14 +108,8 @@ class AppErrorWidget extends StatelessWidget {
   /// Optional retry callback.
   final VoidCallback? onRetry;
 
-  /// Icon displayed above the message (when not using Lottie).
+  /// Icon displayed above the message.
   final IconData icon;
-
-  /// Whether to use Lottie animation instead of an icon.
-  final bool useLottie;
-
-  /// Size of the animation or icon.
-  final double animationSize;
 
   @override
   Widget build(BuildContext context) {
@@ -165,22 +121,11 @@ class AppErrorWidget extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (useLottie)
-              LottieAnimationWidget(
-                assetPath: Assets.errorAnimation,
-                size: animationSize,
-                fallback: Icon(
-                  icon,
-                  size: AppConstants.onboardingIconSize,
-                  color: theme.colorScheme.error,
-                ),
-              )
-            else
-              Icon(
-                icon,
-                size: AppConstants.onboardingIconSize,
-                color: theme.colorScheme.error,
-              ),
+            Icon(
+              icon,
+              size: AppConstants.onboardingIconSize,
+              color: theme.colorScheme.error,
+            ),
             const VerticalSpace.md(),
             Text('Something went wrong', style: theme.textTheme.titleMedium),
             const VerticalSpace.sm(),
@@ -206,9 +151,7 @@ class AppErrorWidget extends StatelessWidget {
   }
 }
 
-/// A widget that displays an empty or no-content state.
-///
-/// By default uses a Lottie animation for a polished look.
+/// Empty state widget with optional call-to-action.
 class EmptyWidget extends StatelessWidget {
   /// Creates an [EmptyWidget].
   const new({
@@ -217,14 +160,12 @@ class EmptyWidget extends StatelessWidget {
     this.icon = Icons.inbox_outlined,
     this.action,
     this.actionLabel,
-    this.useLottie = true,
-    this.animationSize = AppConstants.lottieAnimationSize,
   });
 
   /// Message describing the empty state.
   final String message;
 
-  /// Icon displayed above the message (when not using Lottie).
+  /// Icon displayed above the message.
   final IconData icon;
 
   /// Optional action callback.
@@ -232,12 +173,6 @@ class EmptyWidget extends StatelessWidget {
 
   /// Label for the optional action button.
   final String? actionLabel;
-
-  /// Whether to use Lottie animation instead of an icon.
-  final bool useLottie;
-
-  /// Size of the animation or icon.
-  final double animationSize;
 
   @override
   Widget build(BuildContext context) {
@@ -249,22 +184,11 @@ class EmptyWidget extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (useLottie)
-              LottieAnimationWidget(
-                assetPath: Assets.emptyAnimation,
-                size: animationSize,
-                fallback: Icon(
-                  icon,
-                  size: AppConstants.iconSizeXXL,
-                  color: theme.colorScheme.outline,
-                ),
-              )
-            else
-              Icon(
-                icon,
-                size: AppConstants.iconSizeXXL,
-                color: theme.colorScheme.outline,
-              ),
+            Icon(
+              icon,
+              size: AppConstants.iconSizeXXL,
+              color: theme.colorScheme.outline,
+            ),
             const VerticalSpace.md(),
             Text(
               message,

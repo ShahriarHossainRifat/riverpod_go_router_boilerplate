@@ -50,4 +50,4 @@ final class PackageInfoProvider
   }
 }
 
-String _$packageInfoHash() => r'41f10b7668cfc9d09df704d18b851ed9440397d6';
+String _$packageInfoHash() => r'cc57db7b4684ab0d5df0f050b8ea045a3658e89a';

@@ -8,147 +8,70 @@ part of 'deep_link_service.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Service for handling deep links and universal links.
-///
-/// Supports both:
-/// - Custom URL schemes: `myapp://path`
-/// - Universal Links/App Links: `https://example.com/path`
-///
-/// ## Setup Required:
-///
-/// ### Android (App Links)
-/// 1. Add intent filters to AndroidManifest.xml (already configured)
-/// 2. Host `assetlinks.json` at `https://yourdomain.com/.well-known/assetlinks.json`:
-/// ```json
-/// [{
-///   "relation": ["delegate_permission/common.handle_all_urls"],
-///   "target": {
-///     "namespace": "android_app",
-///     "package_name": "com.example.yourapp",
-///     "sha256_cert_fingerprints": ["YOUR_SHA256_FINGERPRINT"]
-///   }
-/// }]
-/// ```
-///
-/// ### iOS (Universal Links)
-/// 1. Add Associated Domains entitlement (already configured in Runner.entitlements)
-/// 2. Host `apple-app-site-association` at `https://yourdomain.com/.well-known/apple-app-site-association`:
-/// ```json
-/// {
-///   "applinks": {
-///     "apps": [],
-///     "details": [{
-///       "appID": "TEAMID.com.example.yourapp",
-///       "paths": ["*"]
-///     }]
-///   }
-/// }
-/// ```
-///
-/// ## Usage:
-/// ```dart
-/// // The service automatically handles incoming links when initialized
-/// // Links are processed and routed via GoRouter
-///
-/// // To manually get the initial link (if app was opened via link):
-/// final initialUri = await ref.read(deepLinkServiceProvider.future);
-/// ```
+/// Optional app-layer hook for deep link navigation, keeping `core/deep_link`
+/// independent of `app/router`.
+
+@ProviderFor(deepLinkNavigator)
+final deepLinkNavigatorProvider = DeepLinkNavigatorProvider._();
+
+/// Optional app-layer hook for deep link navigation, keeping `core/deep_link`
+/// independent of `app/router`.
+
+final class DeepLinkNavigatorProvider
+    extends
+        $FunctionalProvider<
+          DeepLinkNavigator?,
+          DeepLinkNavigator?,
+          DeepLinkNavigator?
+        >
+    with $Provider<DeepLinkNavigator?> {
+  /// Optional app-layer hook for deep link navigation, keeping `core/deep_link`
+  /// independent of `app/router`.
+  DeepLinkNavigatorProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'deepLinkNavigatorProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$deepLinkNavigatorHash();
+
+  @$internal
+  @override
+  $ProviderElement<DeepLinkNavigator?> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  DeepLinkNavigator? create(Ref ref) {
+    return deepLinkNavigator(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(DeepLinkNavigator? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DeepLinkNavigator?>(value),
+    );
+  }
+}
+
+String _$deepLinkNavigatorHash() => r'649e3fe1720f491cc7c57c29e1b7e1455e00d672';
+
+/// Service for handling custom-scheme and HTTPS universal/app deep links.
 
 @ProviderFor(DeepLinkService)
 final deepLinkServiceProvider = DeepLinkServiceProvider._();
 
-/// Service for handling deep links and universal links.
-///
-/// Supports both:
-/// - Custom URL schemes: `myapp://path`
-/// - Universal Links/App Links: `https://example.com/path`
-///
-/// ## Setup Required:
-///
-/// ### Android (App Links)
-/// 1. Add intent filters to AndroidManifest.xml (already configured)
-/// 2. Host `assetlinks.json` at `https://yourdomain.com/.well-known/assetlinks.json`:
-/// ```json
-/// [{
-///   "relation": ["delegate_permission/common.handle_all_urls"],
-///   "target": {
-///     "namespace": "android_app",
-///     "package_name": "com.example.yourapp",
-///     "sha256_cert_fingerprints": ["YOUR_SHA256_FINGERPRINT"]
-///   }
-/// }]
-/// ```
-///
-/// ### iOS (Universal Links)
-/// 1. Add Associated Domains entitlement (already configured in Runner.entitlements)
-/// 2. Host `apple-app-site-association` at `https://yourdomain.com/.well-known/apple-app-site-association`:
-/// ```json
-/// {
-///   "applinks": {
-///     "apps": [],
-///     "details": [{
-///       "appID": "TEAMID.com.example.yourapp",
-///       "paths": ["*"]
-///     }]
-///   }
-/// }
-/// ```
-///
-/// ## Usage:
-/// ```dart
-/// // The service automatically handles incoming links when initialized
-/// // Links are processed and routed via GoRouter
-///
-/// // To manually get the initial link (if app was opened via link):
-/// final initialUri = await ref.read(deepLinkServiceProvider.future);
-/// ```
+/// Service for handling custom-scheme and HTTPS universal/app deep links.
 final class DeepLinkServiceProvider
     extends $AsyncNotifierProvider<DeepLinkService, Uri?> {
-  /// Service for handling deep links and universal links.
-  ///
-  /// Supports both:
-  /// - Custom URL schemes: `myapp://path`
-  /// - Universal Links/App Links: `https://example.com/path`
-  ///
-  /// ## Setup Required:
-  ///
-  /// ### Android (App Links)
-  /// 1. Add intent filters to AndroidManifest.xml (already configured)
-  /// 2. Host `assetlinks.json` at `https://yourdomain.com/.well-known/assetlinks.json`:
-  /// ```json
-  /// [{
-  ///   "relation": ["delegate_permission/common.handle_all_urls"],
-  ///   "target": {
-  ///     "namespace": "android_app",
-  ///     "package_name": "com.example.yourapp",
-  ///     "sha256_cert_fingerprints": ["YOUR_SHA256_FINGERPRINT"]
-  ///   }
-  /// }]
-  /// ```
-  ///
-  /// ### iOS (Universal Links)
-  /// 1. Add Associated Domains entitlement (already configured in Runner.entitlements)
-  /// 2. Host `apple-app-site-association` at `https://yourdomain.com/.well-known/apple-app-site-association`:
-  /// ```json
-  /// {
-  ///   "applinks": {
-  ///     "apps": [],
-  ///     "details": [{
-  ///       "appID": "TEAMID.com.example.yourapp",
-  ///       "paths": ["*"]
-  ///     }]
-  ///   }
-  /// }
-  /// ```
-  ///
-  /// ## Usage:
-  /// ```dart
-  /// // The service automatically handles incoming links when initialized
-  /// // Links are processed and routed via GoRouter
-  ///
-  /// // To manually get the initial link (if app was opened via link):
-  /// final initialUri = await ref.read(deepLinkServiceProvider.future);
-  /// ```
+  /// Service for handling custom-scheme and HTTPS universal/app deep links.
   DeepLinkServiceProvider._()
     : super(
         from: null,
@@ -168,53 +91,9 @@ final class DeepLinkServiceProvider
   DeepLinkService create() => DeepLinkService();
 }
 
-String _$deepLinkServiceHash() => r'f1b672ba37fbcd167ff3e1e59f4af0d908f83df1';
+String _$deepLinkServiceHash() => r'771e534ac207c0c6fdd6a5de04299a3a6aa2da87';
 
-/// Service for handling deep links and universal links.
-///
-/// Supports both:
-/// - Custom URL schemes: `myapp://path`
-/// - Universal Links/App Links: `https://example.com/path`
-///
-/// ## Setup Required:
-///
-/// ### Android (App Links)
-/// 1. Add intent filters to AndroidManifest.xml (already configured)
-/// 2. Host `assetlinks.json` at `https://yourdomain.com/.well-known/assetlinks.json`:
-/// ```json
-/// [{
-///   "relation": ["delegate_permission/common.handle_all_urls"],
-///   "target": {
-///     "namespace": "android_app",
-///     "package_name": "com.example.yourapp",
-///     "sha256_cert_fingerprints": ["YOUR_SHA256_FINGERPRINT"]
-///   }
-/// }]
-/// ```
-///
-/// ### iOS (Universal Links)
-/// 1. Add Associated Domains entitlement (already configured in Runner.entitlements)
-/// 2. Host `apple-app-site-association` at `https://yourdomain.com/.well-known/apple-app-site-association`:
-/// ```json
-/// {
-///   "applinks": {
-///     "apps": [],
-///     "details": [{
-///       "appID": "TEAMID.com.example.yourapp",
-///       "paths": ["*"]
-///     }]
-///   }
-/// }
-/// ```
-///
-/// ## Usage:
-/// ```dart
-/// // The service automatically handles incoming links when initialized
-/// // Links are processed and routed via GoRouter
-///
-/// // To manually get the initial link (if app was opened via link):
-/// final initialUri = await ref.read(deepLinkServiceProvider.future);
-/// ```
+/// Service for handling custom-scheme and HTTPS universal/app deep links.
 
 abstract class _$DeepLinkService extends $AsyncNotifier<Uri?> {
   FutureOr<Uri?> build();
@@ -234,17 +113,17 @@ abstract class _$DeepLinkService extends $AsyncNotifier<Uri?> {
   }
 }
 
-/// Provider for checking if the app was launched from a deep link.
+/// Provider indicating whether the app was launched from a deep link.
 
 @ProviderFor(wasLaunchedFromDeepLink)
 final wasLaunchedFromDeepLinkProvider = WasLaunchedFromDeepLinkProvider._();
 
-/// Provider for checking if the app was launched from a deep link.
+/// Provider indicating whether the app was launched from a deep link.
 
 final class WasLaunchedFromDeepLinkProvider
     extends $FunctionalProvider<bool, bool, bool>
     with $Provider<bool> {
-  /// Provider for checking if the app was launched from a deep link.
+  /// Provider indicating whether the app was launched from a deep link.
   WasLaunchedFromDeepLinkProvider._()
     : super(
         from: null,

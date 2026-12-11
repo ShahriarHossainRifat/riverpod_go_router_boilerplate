@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_go_router_boilerplate/core/core.dart';
 
@@ -82,47 +81,39 @@ class _OfflineBanner extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Material(
-          color: colorScheme.error,
-          child: SafeArea(
-            bottom: false,
-            child: Container(
-              width: .infinity,
-              padding: .only(
-                top: topPadding > 0 ? 4 : 8,
-                bottom: 8,
-                left: 16,
-                right: 16,
-              ),
-              child: Row(
-                mainAxisAlignment: .center,
-                children: [
-                  Icon(
-                    Icons.wifi_off_rounded,
-                    color: colorScheme.onError,
-                    size: AppConstants.connectivityIconSize,
-                  ),
-                  const HorizontalSpace.sm(),
-                  Text(
-                    'No Internet Connection',
-                    style: TextStyle(
-                      color: colorScheme.onError,
-                      fontWeight: .w500,
-                      fontSize: AppConstants.connectivityFontSize,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      color: colorScheme.error,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          width: .infinity,
+          padding: .only(
+            top: topPadding > 0 ? 4 : 8,
+            bottom: 8,
+            left: 16,
+            right: 16,
           ),
-        )
-        .animate()
-        .slideY(
-          begin: -1,
-          end: 0,
-          duration: AppConstants.animationNormal,
-          curve: Curves.easeOut,
-        )
-        .fadeIn(duration: AppConstants.animationFast);
+          child: Row(
+            mainAxisAlignment: .center,
+            children: [
+              Icon(
+                Icons.wifi_off_rounded,
+                color: colorScheme.onError,
+                size: AppConstants.connectivityIconSize,
+              ),
+              const HorizontalSpace.sm(),
+              Text(
+                'No Internet Connection',
+                style: TextStyle(
+                  color: colorScheme.onError,
+                  fontWeight: .w500,
+                  fontSize: AppConstants.connectivityFontSize,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

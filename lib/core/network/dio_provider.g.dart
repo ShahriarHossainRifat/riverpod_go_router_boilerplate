@@ -8,52 +8,137 @@ part of 'dio_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Provider for the Dio HTTP client.
+/// Optional hook for wiring backend token refresh without coupling `core/`
+/// to feature-layer auth implementations.
+
+@ProviderFor(tokenRefreshCallback)
+final tokenRefreshCallbackProvider = TokenRefreshCallbackProvider._();
+
+/// Optional hook for wiring backend token refresh without coupling `core/`
+/// to feature-layer auth implementations.
+
+final class TokenRefreshCallbackProvider
+    extends
+        $FunctionalProvider<
+          TokenRefreshCallback?,
+          TokenRefreshCallback?,
+          TokenRefreshCallback?
+        >
+    with $Provider<TokenRefreshCallback?> {
+  /// Optional hook for wiring backend token refresh without coupling `core/`
+  /// to feature-layer auth implementations.
+  TokenRefreshCallbackProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'tokenRefreshCallbackProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$tokenRefreshCallbackHash();
+
+  @$internal
+  @override
+  $ProviderElement<TokenRefreshCallback?> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  TokenRefreshCallback? create(Ref ref) {
+    return tokenRefreshCallback(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(TokenRefreshCallback? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<TokenRefreshCallback?>(value),
+    );
+  }
+}
+
+String _$tokenRefreshCallbackHash() =>
+    r'a1ed83fd9a33043a7a882a753512cca711dd1011';
+
+/// Optional hook invoked when token refresh fails permanently.
+
+@ProviderFor(onAuthFailureCallback)
+final onAuthFailureCallbackProvider = OnAuthFailureCallbackProvider._();
+
+/// Optional hook invoked when token refresh fails permanently.
+
+final class OnAuthFailureCallbackProvider
+    extends
+        $FunctionalProvider<
+          OnAuthFailureCallback?,
+          OnAuthFailureCallback?,
+          OnAuthFailureCallback?
+        >
+    with $Provider<OnAuthFailureCallback?> {
+  /// Optional hook invoked when token refresh fails permanently.
+  OnAuthFailureCallbackProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'onAuthFailureCallbackProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$onAuthFailureCallbackHash();
+
+  @$internal
+  @override
+  $ProviderElement<OnAuthFailureCallback?> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  OnAuthFailureCallback? create(Ref ref) {
+    return onAuthFailureCallback(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OnAuthFailureCallback? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OnAuthFailureCallback?>(value),
+    );
+  }
+}
+
+String _$onAuthFailureCallbackHash() =>
+    r'398665136be2834426ab3956e88a7a6db0601eb4';
+
+/// Provider for the main [Dio] HTTP client.
 ///
-/// Uses native platform adapters for optimal performance:
+/// Uses native platform adapters in release mode:
 /// - Android: Cronet (HTTP/3, QUIC, Brotli compression)
 /// - iOS/macOS: NSURLSession (HTTP/3, system proxy support)
-///
-/// Includes interceptors for:
-/// - Authentication (token injection, refresh)
-/// - Offline caching (automatic cache for GET requests)
-/// - Retry (exponential backoff for failed requests)
-/// - Logging (request/response logging in debug mode)
-///
-/// keepAlive: true ensures Dio instance is not disposed when no longer watched.
 
 @ProviderFor(dio)
 final dioProvider = DioProvider._();
 
-/// Provider for the Dio HTTP client.
+/// Provider for the main [Dio] HTTP client.
 ///
-/// Uses native platform adapters for optimal performance:
+/// Uses native platform adapters in release mode:
 /// - Android: Cronet (HTTP/3, QUIC, Brotli compression)
 /// - iOS/macOS: NSURLSession (HTTP/3, system proxy support)
-///
-/// Includes interceptors for:
-/// - Authentication (token injection, refresh)
-/// - Offline caching (automatic cache for GET requests)
-/// - Retry (exponential backoff for failed requests)
-/// - Logging (request/response logging in debug mode)
-///
-/// keepAlive: true ensures Dio instance is not disposed when no longer watched.
 
 final class DioProvider extends $FunctionalProvider<Dio, Dio, Dio>
     with $Provider<Dio> {
-  /// Provider for the Dio HTTP client.
+  /// Provider for the main [Dio] HTTP client.
   ///
-  /// Uses native platform adapters for optimal performance:
+  /// Uses native platform adapters in release mode:
   /// - Android: Cronet (HTTP/3, QUIC, Brotli compression)
   /// - iOS/macOS: NSURLSession (HTTP/3, system proxy support)
-  ///
-  /// Includes interceptors for:
-  /// - Authentication (token injection, refresh)
-  /// - Offline caching (automatic cache for GET requests)
-  /// - Retry (exponential backoff for failed requests)
-  /// - Logging (request/response logging in debug mode)
-  ///
-  /// keepAlive: true ensures Dio instance is not disposed when no longer watched.
   DioProvider._()
     : super(
         from: null,
@@ -87,4 +172,4 @@ final class DioProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$dioHash() => r'381b38327de234b70c9978f66acd9d60be6b908c';
+String _$dioHash() => r'2b4a122687e7452f09f1b6c478c137ab9c80f5d7';

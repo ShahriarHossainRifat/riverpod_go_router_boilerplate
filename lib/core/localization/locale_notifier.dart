@@ -103,5 +103,4 @@ class LocaleNotifier extends _$LocaleNotifier {
 }
 
 /// Alias for the locale notifier provider for backward compatibility.
-// ignore: non_constant_identifier_names
 LocaleNotifierProvider get localeNotifierProvider => localeProvider;

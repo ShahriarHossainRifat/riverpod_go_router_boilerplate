@@ -9,6 +9,8 @@ import 'package:riverpod_go_router_boilerplate/core/core.dart';
 void main() {
   runGuardedApp(
     appBuilder: (sharedPreferences, connectivity) => ProviderScope(
+      retry: appProviderRetry,
+      observers: const [AppProviderObserver()],
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPreferences),
         connectivityServiceProvider.overrideWithValue(connectivity),

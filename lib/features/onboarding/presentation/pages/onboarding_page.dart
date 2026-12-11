@@ -44,26 +44,20 @@ class OnboardingPage extends HookConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final pages = _buildPages(l10n);
 
-    // Track screen view once on mount
     useOnMount(() {
-      ref
-          .read(analyticsServiceProvider)
-          .logScreenView(screenName: 'onboarding');
+      ref.read(analyticsSinkProvider).logScreenView('onboarding');
     });
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            // Skip button with fade animation
-            FadeIn(
-              child: Align(
-                alignment: Alignment.topRight,
-                child: AppButton(
-                  variant: .text,
-                  onPressed: () => _completeOnboarding(context, ref),
-                  label: l10n.onboardingSkip,
-                ),
+            Align(
+              alignment: Alignment.topRight,
+              child: AppButton(
+                variant: .text,
+                onPressed: () => _completeOnboarding(context, ref),
+                label: l10n.onboardingSkip,
               ),
             ),
 
@@ -80,95 +74,88 @@ class OnboardingPage extends HookConsumerWidget {
               ),
             ),
 
-            // Page indicators with animation
-            FadeIn(
-              delay: AppConstants.staggerDelay * 4,
-              child: ResponsivePadding(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(
-                    pages.length,
-                    (index) => PageIndicator(
-                      isActive: index == currentPage.value,
-                      color: theme.colorScheme.primary,
-                    ),
+            // Page indicators
+            ResponsivePadding(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  pages.length,
+                  (index) => PageIndicator(
+                    isActive: index == currentPage.value,
+                    color: theme.colorScheme.primary,
                   ),
                 ),
               ),
             ),
 
-            // Navigation buttons with slide animation
-            SlideIn(
-              delay: AppConstants.staggerDelay * 6,
-              child: ResponsivePadding(
-                child: AnimatedSize(
-                  duration: AppConstants.animationNormal,
-                  curve: Curves.easeInOut,
-                  child: Row(
-                    children: [
-                      // Back button with animated width transition
-                      AnimatedSwitcher(
-                        duration: AppConstants.animationNormal,
-                        transitionBuilder: (child, animation) {
-                          return SizeTransition(
-                            sizeFactor: animation,
-                            axis: Axis.horizontal,
-                            child: FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: currentPage.value > 0
-                            ? Row(
-                                key: const ValueKey('back-button'),
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width:
-                                        (context.screenWidth -
-                                            AppSpacing.lg * 2 -
-                                            AppSpacing.md) /
-                                        2,
-                                    child: AppButton(
-                                      variant: .secondary,
-                                      label: l10n.onboardingBack,
-                                      onPressed: () {
-                                        pageController.previousPage(
-                                          duration:
-                                              AppConstants.animationNormal,
-                                          curve: Curves.easeInOut,
-                                        );
-                                      },
-                                    ),
+            // Navigation buttons
+            ResponsivePadding(
+              child: AnimatedSize(
+                duration: AppConstants.animationNormal,
+                curve: Curves.easeInOut,
+                child: Row(
+                  children: [
+                    // Back button with animated width transition
+                    AnimatedSwitcher(
+                      duration: AppConstants.animationNormal,
+                      transitionBuilder: (child, animation) {
+                        return SizeTransition(
+                          sizeFactor: animation,
+                          axis: Axis.horizontal,
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: currentPage.value > 0
+                          ? Row(
+                              key: const ValueKey('back-button'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width:
+                                      (context.screenWidth -
+                                          AppSpacing.lg * 2 -
+                                          AppSpacing.md) /
+                                      2,
+                                  child: AppButton(
+                                    variant: .secondary,
+                                    label: l10n.onboardingBack,
+                                    onPressed: () {
+                                      pageController.previousPage(
+                                        duration: AppConstants.animationNormal,
+                                        curve: Curves.easeInOut,
+                                      );
+                                    },
                                   ),
-                                  const HorizontalSpace.md(),
-                                ],
-                              )
-                            : const SizedBox.shrink(
-                                key: ValueKey('no-back-button'),
-                              ),
+                                ),
+                                const HorizontalSpace.md(),
+                              ],
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey('no-back-button'),
+                            ),
+                    ),
+                    // Next/Get Started button
+                    Expanded(
+                      child: AppButton(
+                        label: currentPage.value == pages.length - 1
+                            ? l10n.onboardingGetStarted
+                            : l10n.onboardingNext,
+                        onPressed: () {
+                          if (currentPage.value == pages.length - 1) {
+                            _completeOnboarding(context, ref);
+                          } else {
+                            pageController.nextPage(
+                              duration: AppConstants.animationNormal,
+                              curve: Curves.easeInOut,
+                            );
+                          }
+                        },
                       ),
-                      // Next/Get Started button
-                      Expanded(
-                        child: AppButton(
-                          label: currentPage.value == pages.length - 1
-                              ? l10n.onboardingGetStarted
-                              : l10n.onboardingNext,
-                          onPressed: () {
-                            if (currentPage.value == pages.length - 1) {
-                              _completeOnboarding(context, ref);
-                            } else {
-                              pageController.nextPage(
-                                duration: AppConstants.animationNormal,
-                                curve: Curves.easeInOut,
-                              );
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -183,8 +170,7 @@ class OnboardingPage extends HookConsumerWidget {
     final onboardingService = ref.read(onboardingServiceProvider);
     await onboardingService.complete();
 
-    // Track onboarding completion event
-    ref.read(analyticsServiceProvider).logEvent(AnalyticsEvents.login);
+    ref.read(analyticsSinkProvider).logEvent('onboarding_completed');
 
     // Notify lifecycle notifier
     final lifecycleNotifier = ref.read(appLifecycleNotifierProvider.notifier);

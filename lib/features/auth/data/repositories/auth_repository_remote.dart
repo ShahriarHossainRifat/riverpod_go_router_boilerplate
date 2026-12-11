@@ -1,34 +1,15 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:riverpod_go_router_boilerplate/core/constants/storage_keys.dart';
 import 'package:riverpod_go_router_boilerplate/core/network/api_client.dart';
+import 'package:riverpod_go_router_boilerplate/core/network/interceptors.dart';
 import 'package:riverpod_go_router_boilerplate/core/result/result.dart';
 import 'package:riverpod_go_router_boilerplate/features/auth/domain/entities/user.dart';
 import 'package:riverpod_go_router_boilerplate/features/auth/domain/repositories/auth_repository.dart';
 
 /// Remote implementation of [AuthRepository].
-///
-/// This implementation makes actual API calls to your backend.
-/// Use this in production environments.
-///
-/// Expects the following API endpoints:
-/// - POST /auth/login - Login with email/password
-/// - GET /auth/me - Get current user profile
-/// - POST /auth/logout - Invalidate session (optional)
-///
-/// Expected response format for login:
-/// ```json
-/// {
-///   "token": "jwt_token_here",
-///   "refresh_token": "refresh_token_here", // optional
-///   "user": {
-///     "id": "user_id",
-///     "email": "user@example.com",
-///     "name": "User Name"
-///   }
-/// }
-/// ```
 class AuthRepositoryRemote implements AuthRepository {
-  /// Creates a [AuthRepositoryRemote] instance.
+  /// Creates an [AuthRepositoryRemote] instance.
   new({required this._apiClient, required this.secureStorage});
 
   final ApiClient _apiClient;
@@ -41,7 +22,8 @@ class AuthRepositoryRemote implements AuthRepository {
     final result = await _apiClient.post<Map<String, dynamic>>(
       '/auth/login',
       data: {'email': email, 'password': password},
-      fromJson: (json) => json as Map<String, dynamic>,
+      options: Options(extra: const {AuthInterceptor.skipAuthExtraKey: true}),
+      decode: (json) => json! as Map<String, dynamic>,
     );
 
     return switch (result) {
@@ -51,32 +33,40 @@ class AuthRepositoryRemote implements AuthRepository {
   }
 
   Future<Result<User>> _parseLoginResponse(Map<String, dynamic> data) async {
-    // Store tokens
-    final token = data['token'] as String?;
-    final refreshToken = data['refresh_token'] as String?;
+    try {
+      final token = data['token'] as String?;
+      final refreshToken = data['refresh_token'] as String?;
 
-    if (token != null) {
-      await secureStorage.write(key: StorageKeys.accessToken, value: token);
-    }
-    if (refreshToken != null) {
-      await secureStorage.write(
-        key: StorageKeys.refreshToken,
-        value: refreshToken,
+      if (token != null) {
+        await secureStorage.write(key: StorageKeys.accessToken, value: token);
+      }
+      if (refreshToken != null) {
+        await secureStorage.write(
+          key: StorageKeys.refreshToken,
+          value: refreshToken,
+        );
+      }
+
+      final userData = data['user'] as Map<String, dynamic>?;
+      if (userData == null) {
+        return const Failure(
+          AuthException(message: 'Invalid response: missing user data'),
+        );
+      }
+
+      final user = User.fromJson(userData);
+      await secureStorage.write(key: StorageKeys.userId, value: user.id);
+
+      return Success(user);
+    } on Object catch (e, stackTrace) {
+      return Failure(
+        AuthException(
+          message: 'Failed to parse login response',
+          code: 'INVALID_LOGIN_RESPONSE',
+          stackTrace: stackTrace,
+        ),
       );
     }
-
-    // Parse user
-    final userData = data['user'] as Map<String, dynamic>?;
-    if (userData == null) {
-      return const Failure(
-        AuthException(message: 'Invalid response: missing user data'),
-      );
-    }
-
-    final user = User.fromJson(userData);
-    await secureStorage.write(key: StorageKeys.userId, value: user.id);
-
-    return Success(user);
   }
 
   @override
@@ -87,16 +77,25 @@ class AuthRepositoryRemote implements AuthRepository {
       return Failure(AuthException.noSession());
     }
 
-    // Validate token by fetching current user
     final result = await _apiClient.get<Map<String, dynamic>>(
       '/auth/me',
-      fromJson: (json) => json as Map<String, dynamic>,
+      decode: (json) => json! as Map<String, dynamic>,
     );
 
     switch (result) {
       case Success(:final data):
-        final userData = data['user'] as Map<String, dynamic>? ?? data;
-        return Success(User.fromJson(userData));
+        try {
+          final userData = data['user'] as Map<String, dynamic>? ?? data;
+          return Success(User.fromJson(userData));
+        } on Object catch (_, stackTrace) {
+          return Failure(
+            AuthException(
+              message: 'Failed to parse user profile',
+              code: 'INVALID_USER_RESPONSE',
+              stackTrace: stackTrace,
+            ),
+          );
+        }
       case Failure(:final error):
         if (error is NetworkException && error.statusCode == 401) {
           await _clearTokens();
@@ -108,13 +107,12 @@ class AuthRepositoryRemote implements AuthRepository {
   @override
   Future<Result<void>> logout() async {
     try {
-      // Optionally notify backend (ignore errors)
-      await _apiClient.post<void>('/auth/logout');
-    } catch (_) {
-      // Ignore logout API errors - we still want to clear local state
+      await _apiClient.postNoContent('/auth/logout');
+    } on Object catch (_) {
+      // Ignore logout API errors — always clear local tokens.
     }
 
-    return _clearTokens();
+    return await _clearTokens();
   }
 
   @override
@@ -129,7 +127,7 @@ class AuthRepositoryRemote implements AuthRepository {
       await secureStorage.delete(key: StorageKeys.refreshToken);
       await secureStorage.delete(key: StorageKeys.userId);
       return const Success(null);
-    } catch (e, stackTrace) {
+    } on Object catch (_, stackTrace) {
       return Failure(
         CacheException(
           message: 'Failed to clear session',

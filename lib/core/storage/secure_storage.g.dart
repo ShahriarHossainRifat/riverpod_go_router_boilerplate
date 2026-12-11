@@ -8,58 +8,24 @@ part of 'secure_storage.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Provider for secure storage instance.
+/// Provider for [FlutterSecureStorage].
 ///
-/// Use this for storing sensitive data like tokens, API keys, and credentials.
-/// Configured with platform-specific security options:
-///
-/// **iOS:**
-/// - Uses Keychain with `first_unlock_this_device` accessibility
-/// - Data is available after first device unlock
-/// - Data is NOT backed up to iCloud
-///
-/// **Android:**
-/// - Uses encrypted shared preferences with AES encryption
-/// - Keys are stored in Android Keystore
-/// - Reset on device lock settings change (encryptedSharedPreferences: true)
-///
-/// **Important:** Never store unencrypted sensitive data. Always use this
-/// provider for tokens, passwords, and other credentials.
-///
-/// **Usage:**
-/// ```dart
-/// final storage = ref.read(secureStorageProvider);
-/// await storage.write(key: StorageKeys.accessToken, value: token);
-/// final token = await storage.read(key: StorageKeys.accessToken);
-/// ```
+/// Configured with explicit platform options:
+/// - **iOS:** Keychain `first_unlock_this_device` (not backed up to iCloud).
+/// - **Android:** Custom AES-GCM ciphers (flutter_secure_storage v11 default)
+///   with `resetOnError: true` so corrupted keystore entries after OS restore
+///   reset cleanly instead of crashing the app.
 
 @ProviderFor(secureStorage)
 final secureStorageProvider = SecureStorageProvider._();
 
-/// Provider for secure storage instance.
+/// Provider for [FlutterSecureStorage].
 ///
-/// Use this for storing sensitive data like tokens, API keys, and credentials.
-/// Configured with platform-specific security options:
-///
-/// **iOS:**
-/// - Uses Keychain with `first_unlock_this_device` accessibility
-/// - Data is available after first device unlock
-/// - Data is NOT backed up to iCloud
-///
-/// **Android:**
-/// - Uses encrypted shared preferences with AES encryption
-/// - Keys are stored in Android Keystore
-/// - Reset on device lock settings change (encryptedSharedPreferences: true)
-///
-/// **Important:** Never store unencrypted sensitive data. Always use this
-/// provider for tokens, passwords, and other credentials.
-///
-/// **Usage:**
-/// ```dart
-/// final storage = ref.read(secureStorageProvider);
-/// await storage.write(key: StorageKeys.accessToken, value: token);
-/// final token = await storage.read(key: StorageKeys.accessToken);
-/// ```
+/// Configured with explicit platform options:
+/// - **iOS:** Keychain `first_unlock_this_device` (not backed up to iCloud).
+/// - **Android:** Custom AES-GCM ciphers (flutter_secure_storage v11 default)
+///   with `resetOnError: true` so corrupted keystore entries after OS restore
+///   reset cleanly instead of crashing the app.
 
 final class SecureStorageProvider
     extends
@@ -69,30 +35,13 @@ final class SecureStorageProvider
           FlutterSecureStorage
         >
     with $Provider<FlutterSecureStorage> {
-  /// Provider for secure storage instance.
+  /// Provider for [FlutterSecureStorage].
   ///
-  /// Use this for storing sensitive data like tokens, API keys, and credentials.
-  /// Configured with platform-specific security options:
-  ///
-  /// **iOS:**
-  /// - Uses Keychain with `first_unlock_this_device` accessibility
-  /// - Data is available after first device unlock
-  /// - Data is NOT backed up to iCloud
-  ///
-  /// **Android:**
-  /// - Uses encrypted shared preferences with AES encryption
-  /// - Keys are stored in Android Keystore
-  /// - Reset on device lock settings change (encryptedSharedPreferences: true)
-  ///
-  /// **Important:** Never store unencrypted sensitive data. Always use this
-  /// provider for tokens, passwords, and other credentials.
-  ///
-  /// **Usage:**
-  /// ```dart
-  /// final storage = ref.read(secureStorageProvider);
-  /// await storage.write(key: StorageKeys.accessToken, value: token);
-  /// final token = await storage.read(key: StorageKeys.accessToken);
-  /// ```
+  /// Configured with explicit platform options:
+  /// - **iOS:** Keychain `first_unlock_this_device` (not backed up to iCloud).
+  /// - **Android:** Custom AES-GCM ciphers (flutter_secure_storage v11 default)
+  ///   with `resetOnError: true` so corrupted keystore entries after OS restore
+  ///   reset cleanly instead of crashing the app.
   SecureStorageProvider._()
     : super(
         from: null,

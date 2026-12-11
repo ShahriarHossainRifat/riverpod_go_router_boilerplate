@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lottie/lottie.dart';
 import 'package:riverpod_go_router_boilerplate/core/widgets/async_value_widget.dart';
 import 'package:riverpod_go_router_boilerplate/core/widgets/buttons.dart';
 import 'package:riverpod_go_router_boilerplate/core/widgets/spacing.dart';
@@ -15,7 +14,7 @@ void main() {
             body: AsyncValueWidget<String>(
               value: const AsyncValue.loading(),
               data: Text.new,
-              loading: () => const LoadingWidget(useLottie: false),
+              loading: () => const LoadingWidget(),
             ),
           ),
         ),
@@ -72,21 +71,9 @@ void main() {
   });
 
   group('LoadingWidget', () {
-    testWidgets('shows Lottie animation by default', (tester) async {
+    testWidgets('shows circular progress indicator by default', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: LoadingWidget())),
-      );
-
-      expect(find.byType(LottieBuilder), findsOneWidget);
-    });
-
-    testWidgets('shows circular progress indicator when useLottie is false', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: LoadingWidget(useLottie: false)),
-        ),
       );
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -104,9 +91,7 @@ void main() {
 
     testWidgets('respects custom size', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: LoadingWidget(size: 100, useLottie: false)),
-        ),
+        const MaterialApp(home: Scaffold(body: LoadingWidget(size: 100))),
       );
 
       final sizedBox = tester.widget<SizedBox>(

@@ -1,57 +1,54 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_go_router_boilerplate/core/localization/locale_notifier.dart';
+import 'dart:async';
 
-/// Theme mode notifier for managing app theme
-class ThemeNotifier extends Notifier<ThemeMode> {
-  static const _themeKey = 'theme_mode';
+import 'package:flutter/material.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:riverpod_go_router_boilerplate/core/storage/shared_preferences_provider.dart';
+
+part 'theme_notifier.g.dart';
+
+/// Theme mode notifier for managing and persisting the app theme.
+@Riverpod(keepAlive: true)
+class ThemeNotifier extends _$ThemeNotifier {
+  static const String _themeKey = 'theme_mode';
 
   @override
   ThemeMode build() {
     final prefs = ref.read(sharedPreferencesProvider);
     final themeIndex = prefs.getInt(_themeKey);
-    return themeIndex != null ? ThemeMode.values[themeIndex] : ThemeMode.system;
+    if (themeIndex != null &&
+        themeIndex >= 0 &&
+        themeIndex < ThemeMode.values.length) {
+      return ThemeMode.values[themeIndex];
+    }
+    return ThemeMode.system;
   }
 
-  /// Set the theme mode and persist the choice
+  /// Set the theme mode and persist the choice.
   Future<void> setThemeMode(ThemeMode mode) async {
     state = mode;
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setInt(_themeKey, mode.index);
   }
 
-  /// Toggle between light, dark, and system themes
+  /// Cycle through light -> dark -> system themes.
   void toggleTheme() {
     final newMode = switch (state) {
       ThemeMode.light => ThemeMode.dark,
       ThemeMode.dark => ThemeMode.system,
       ThemeMode.system => ThemeMode.light,
     };
-    setThemeMode(newMode);
+    unawaited(setThemeMode(newMode));
   }
 
-  /// Convenience methods to set specific themes
-  void setLight() => setThemeMode(.light);
+  /// Set light theme.
+  void setLight() => unawaited(setThemeMode(.light));
 
-  /// Convenience methods to set specific themes
-  void setDark() => setThemeMode(.dark);
+  /// Set dark theme.
+  void setDark() => unawaited(setThemeMode(.dark));
 
-  /// Convenience methods to set specific themes
-  void setSystem() => setThemeMode(.system);
+  /// Set system theme.
+  void setSystem() => unawaited(setThemeMode(.system));
 }
 
-/// Provider for the theme notifier
-final themeNotifierProvider = NotifierProvider<ThemeNotifier, ThemeMode>(
-  ThemeNotifier.new,
-);
-
-/// Provider that returns true if dark mode is active
-final isDarkModeProvider = Provider<bool>((ref) {
-  final themeMode = ref.watch(themeNotifierProvider);
-  if (themeMode == .system) {
-    // This will need to be updated based on actual platform brightness
-    // In the widget tree, use context.isDarkMode instead
-    return false;
-  }
-  return themeMode == .dark;
-});
+/// Backward-compatible alias for [themeProvider].
+ThemeNotifierProvider get themeNotifierProvider => themeProvider;

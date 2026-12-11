@@ -23,44 +23,11 @@ ApiClient apiClient(Ref ref) {
   );
 }
 
-/// A type-safe API client wrapper around Dio.
-/// All network calls return [Result] for consistent error handling.
+/// A type-safe HTTP client wrapper around [Dio].
 ///
-/// The error handling is delegated to an [ErrorConverter], making it
-/// easy to customize for different APIs (e.g., Stripe, Google Maps).
-///
-/// ## Type Safety with Complex Types
-///
-/// **Important:** Always provide [fromJson] for complex types. Dart's type system
-/// cannot verify generic types at runtime due to type erasure.
-///
-/// ✅ **Correct - Using fromJson:**
-/// ```dart
-/// // For a single object
-/// final result = await apiClient.get<User>(
-///   '/users/1',
-///   fromJson: (json) => User.fromJson(json as Map<String, dynamic>),
-/// );
-///
-/// // For a list of objects
-/// final result = await apiClient.get<List<User>>(
-///   '/users',
-///   fromJson: (json) => (json as List)
-///       .map((e) => User.fromJson(e as Map<String, dynamic>))
-///       .toList(),
-/// );
-/// ```
-///
-/// ❌ **Incorrect - Will fail at runtime:**
-/// ```dart
-/// // This will fail! Dart cannot verify List<User> at runtime.
-/// final result = await apiClient.get<List<User>>('/users');
-/// ```
-///
-/// **Safe without fromJson:** Only primitives and simple types:
-/// - `String`, `int`, `double`, `bool`
-/// - `Map<String, dynamic>` (raw JSON)
-/// - `List<dynamic>` (raw JSON array)
+/// Every call returns [Result] so failures are handled explicitly.
+/// Response decoding is always explicit via a `decode` callback; for endpoints
+/// that return no body (e.g. `204 No Content`), use the `*NoContent` methods.
 class ApiClient {
   /// Creates an [ApiClient] instance.
   new(this._dio, {ErrorConverter? errorConverter})
@@ -69,138 +36,233 @@ class ApiClient {
   final Dio _dio;
   final ErrorConverter _errorConverter;
 
-  /// Perform a GET request.
+  /// Perform a GET request and decode the response body with [decode].
   Future<Result<T>> get<T>(
     String path, {
+    required T Function(Object? json) decode,
     Map<String, dynamic>? queryParameters,
-    T Function(dynamic json)? fromJson,
-  }) async {
+    Options? options,
+    CancelToken? cancelToken,
+    ProgressCallback? onReceiveProgress,
+  }) {
     return _executeRequest(
-      () => _dio.get<dynamic>(path, queryParameters: queryParameters),
-      fromJson: fromJson,
+      () => _dio.get<Object?>(
+        path,
+        queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+        onReceiveProgress: onReceiveProgress,
+      ),
+      decode: decode,
     );
   }
 
-  /// Perform a POST request.
+  /// Perform a POST request and decode the response body with [decode].
   Future<Result<T>> post<T>(
     String path, {
+    required T Function(Object? json) decode,
     Object? data,
     Map<String, dynamic>? queryParameters,
-    T Function(dynamic json)? fromJson,
-  }) async {
+    Options? options,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) {
     return _executeRequest(
-      () => _dio.post<dynamic>(
+      () => _dio.post<Object?>(
         path,
         data: data,
         queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
+        onReceiveProgress: onReceiveProgress,
       ),
-      fromJson: fromJson,
+      decode: decode,
     );
   }
 
-  /// Perform a PUT request.
+  /// Perform a POST request that does not return a response body.
+  Future<Result<void>> postNoContent(
+    String path, {
+    Object? data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+  }) {
+    return _executeNoContent(
+      () => _dio.post<Object?>(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
+      ),
+    );
+  }
+
+  /// Perform a PUT request and decode the response body with [decode].
   Future<Result<T>> put<T>(
     String path, {
+    required T Function(Object? json) decode,
     Object? data,
     Map<String, dynamic>? queryParameters,
-    T Function(dynamic json)? fromJson,
-  }) async {
+    Options? options,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) {
     return _executeRequest(
-      () =>
-          _dio.put<dynamic>(path, data: data, queryParameters: queryParameters),
-      fromJson: fromJson,
+      () => _dio.put<Object?>(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
+        onReceiveProgress: onReceiveProgress,
+      ),
+      decode: decode,
     );
   }
 
-  /// Perform a PATCH request.
+  /// Perform a PUT request that does not return a response body.
+  Future<Result<void>> putNoContent(
+    String path, {
+    Object? data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+  }) {
+    return _executeNoContent(
+      () => _dio.put<Object?>(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
+      ),
+    );
+  }
+
+  /// Perform a PATCH request and decode the response body with [decode].
   Future<Result<T>> patch<T>(
     String path, {
+    required T Function(Object? json) decode,
     Object? data,
     Map<String, dynamic>? queryParameters,
-    T Function(dynamic json)? fromJson,
-  }) async {
+    Options? options,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) {
     return _executeRequest(
-      () => _dio.patch<dynamic>(
+      () => _dio.patch<Object?>(
         path,
         data: data,
         queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
+        onReceiveProgress: onReceiveProgress,
       ),
-      fromJson: fromJson,
+      decode: decode,
     );
   }
 
-  /// Perform a DELETE request.
-  Future<Result<T>> delete<T>(
+  /// Perform a PATCH request that does not return a response body.
+  Future<Result<void>> patchNoContent(
     String path, {
     Object? data,
     Map<String, dynamic>? queryParameters,
-    T Function(dynamic json)? fromJson,
-  }) async {
-    return _executeRequest(
-      () => _dio.delete<dynamic>(
+    Options? options,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+  }) {
+    return _executeNoContent(
+      () => _dio.patch<Object?>(
         path,
         data: data,
         queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
       ),
-      fromJson: fromJson,
     );
   }
 
-  /// Execute a request and convert to Result.
-  ///
-  /// If [fromJson] is provided, it will be used to parse the response.
-  /// If [fromJson] is null, the response data must be directly castable to [T].
-  ///
-  /// **Special Cases:**
-  /// - For `void` responses (DELETE, POST with no body), use `T = void`
-  /// - For complex types like `List<User>`, always provide [fromJson]
+  /// Perform a DELETE request and decode the response body with [decode].
+  Future<Result<T>> delete<T>(
+    String path, {
+    required T Function(Object? json) decode,
+    Object? data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+  }) {
+    return _executeRequest(
+      () => _dio.delete<Object?>(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+      ),
+      decode: decode,
+    );
+  }
+
+  /// Perform a DELETE request that does not return a response body.
+  Future<Result<void>> deleteNoContent(
+    String path, {
+    Object? data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+  }) {
+    return _executeNoContent(
+      () => _dio.delete<Object?>(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken,
+      ),
+    );
+  }
+
   Future<Result<T>> _executeRequest<T>(
-    Future<Response<dynamic>> Function() request, {
-    T Function(dynamic json)? fromJson,
+    Future<Response<Object?>> Function() request, {
+    required T Function(Object? json) decode,
   }) async {
     try {
       final response = await request();
-
-      // Handle void responses (e.g., DELETE requests that return no body)
-      // Check if T is void, Null, or if response has no data
-      if (_isVoidType<T>() || response.data == null) {
-        // For void type, return null cast to T (which is valid for void)
-        return Success(null as T);
-      }
-
-      if (fromJson != null) {
-        return Success(fromJson(response.data));
-      }
-
-      // Safety check: Warn if trying to cast complex types without fromJson
-      // This prevents runtime errors when T is a generic type like List<User>
-      final data = response.data;
-      if (data is! T) {
-        // Type mismatch - provide helpful error message
-        return Failure(
-          UnexpectedException(
-            message:
-                'Type mismatch: Expected $T but got ${data.runtimeType}. '
-                'For complex types, provide a fromJson parameter.',
-            code: 'TYPE_MISMATCH',
-          ),
-        );
-      }
-
-      return Success(data);
+      return Success(decode(response.data));
     } on DioException catch (e, stackTrace) {
       return Failure(_errorConverter.convertDioException(e, stackTrace));
     } on SocketException catch (e, stackTrace) {
       return Failure(_errorConverter.convertSocketException(e, stackTrace));
-    } catch (e, stackTrace) {
+    } on Object catch (e, stackTrace) {
       return Failure(_errorConverter.convertUnknownError(e, stackTrace));
     }
   }
 
-  /// Check if T is a void-like type (void, Null, or dynamic with null intent).
-  bool _isVoidType<T>() {
-    // In Dart, void is represented as Null at runtime
-    // We also check for explicit Null type
-    return null is T;
+  Future<Result<void>> _executeNoContent(
+    Future<Response<Object?>> Function() request,
+  ) async {
+    try {
+      await request();
+      return const Success(null);
+    } on DioException catch (e, stackTrace) {
+      return Failure(_errorConverter.convertDioException(e, stackTrace));
+    } on SocketException catch (e, stackTrace) {
+      return Failure(_errorConverter.convertSocketException(e, stackTrace));
+    } on Object catch (e, stackTrace) {
+      return Failure(_errorConverter.convertUnknownError(e, stackTrace));
+    }
   }
 }

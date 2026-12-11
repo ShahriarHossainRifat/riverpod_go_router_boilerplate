@@ -30,7 +30,7 @@ class LoginPage extends HookConsumerWidget {
     // Track screen view once on mount
     useEffect(() {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(analyticsServiceProvider).logScreenView(screenName: 'login');
+        ref.read(analyticsSinkProvider).logScreenView('login');
       });
       return null;
     }, const []);
@@ -42,7 +42,10 @@ class LoginPage extends HookConsumerWidget {
       next.whenOrNull(
         error: (error, _) {
           if (context.mounted) {
-            context.showErrorSnackBar(error.toString());
+            final message = error is AppException
+                ? error.message
+                : l10n.errorGeneric;
+            context.showErrorSnackBar(message);
           }
         },
       );
@@ -148,10 +151,7 @@ class LoginPage extends HookConsumerWidget {
                           },
                         ),
                       ),
-                      validator: Validators.compose([
-                        Validators.required(l10n.passwordRequired),
-                        Validators.strongPassword(l10n.passwordWeak),
-                      ]),
+                      validator: Validators.required(l10n.passwordRequired),
                     ),
                     const VerticalSpace.lg(),
 

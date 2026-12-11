@@ -295,7 +295,11 @@ void main() {
             '/auth/login',
             data: any(named: 'data'),
             queryParameters: any(named: 'queryParameters'),
-            fromJson: any(named: 'fromJson'),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+            onSendProgress: any(named: 'onSendProgress'),
+            onReceiveProgress: any(named: 'onReceiveProgress'),
+            decode: any(named: 'decode'),
           ),
         ).thenAnswer(
           (_) async => const Success({
@@ -327,7 +331,11 @@ void main() {
             '/auth/login',
             data: any(named: 'data'),
             queryParameters: any(named: 'queryParameters'),
-            fromJson: any(named: 'fromJson'),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+            onSendProgress: any(named: 'onSendProgress'),
+            onReceiveProgress: any(named: 'onReceiveProgress'),
+            decode: any(named: 'decode'),
           ),
         ).thenAnswer((_) async => Failure(AuthException.invalidCredentials()));
 
@@ -345,7 +353,11 @@ void main() {
             '/auth/login',
             data: any(named: 'data'),
             queryParameters: any(named: 'queryParameters'),
-            fromJson: any(named: 'fromJson'),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+            onSendProgress: any(named: 'onSendProgress'),
+            onReceiveProgress: any(named: 'onReceiveProgress'),
+            decode: any(named: 'decode'),
           ),
         ).thenAnswer(
           (_) async => const Success({
@@ -390,11 +402,13 @@ void main() {
       test('clears storage even when API call fails', () async {
         // Arrange
         when(
-          () => mockApiClient.post<void>(
+          () => mockApiClient.postNoContent(
             '/auth/logout',
             data: any(named: 'data'),
             queryParameters: any(named: 'queryParameters'),
-            fromJson: any(named: 'fromJson'),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+            onSendProgress: any(named: 'onSendProgress'),
           ),
         ).thenThrow(Exception('Network error'));
 

@@ -6,8 +6,8 @@
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?style=for-the-badge&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.13+-0175C2?style=for-the-badge&logo=dart&logoColor=white)
-![Riverpod](https://img.shields.io/badge/Riverpod-2.6+-0553B1?style=for-the-badge)
-![GoRouter](https://img.shields.io/badge/GoRouter-14.x-4CAF50?style=for-the-badge)
+![Riverpod](https://img.shields.io/badge/Riverpod-3.4+-0553B1?style=for-the-badge)
+![GoRouter](https://img.shields.io/badge/GoRouter-18.x-4CAF50?style=for-the-badge)
 ![Gradle](https://img.shields.io/badge/Gradle-9.1-02303A?style=for-the-badge&logo=gradle&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-9C27B0?style=for-the-badge)
 
@@ -80,15 +80,13 @@
 
 This boilerplate is built on **2026 best practices** for maximum productivity:
 
-| Pattern                        | What It Means                                             | Your Benefit                                   |
-| :----------------------------- | :-------------------------------------------------------- | :--------------------------------------------- |
-| **Riverpod 3.0 Offline-First** | `@JsonPersist()` with auto stale-while-revalidate caching | Instant data loading, seamless offline support |
-| **Mutations API**              | Declarative loading/error states for writes               | No more manual loading spinners                |
-| **Extension Types**            | Zero-cost type-safe wrappers (e.g., `UserId`)             | Compile-time safety without runtime overhead   |
-| **Impeller Rendering**         | Precompiled shader engine (default)                       | Smooth 120fps animations, no jank              |
-| **Golden Tests**               | Visual regression testing                                 | Catch UI changes automatically                 |
-| **Dot Shorthand Syntax**       | `variant: .primary` instead of `AppButtonVariant.primary` | Cleaner, more readable code                    |
-| **Pattern Matching**           | `if (data case Success(:final value))`                    | Type-safe destructuring                        |
+| Pattern | What It Means | Your Benefit |
+| :--- | :--- | :--- |
+| **Riverpod 3/4 Codegen + Bounded Retry** | `@riverpod` code generation with bounded `ProviderScope.retry` and `ProviderObserver` | Predictable async state without infinite retry loops |
+| **Sealed `Result<T>` Pattern** | Explicit `Success` / `Failure` with `fold`, `map`, `flatMap` | Zero uncaught repository exceptions |
+| **Impeller Rendering** | Precompiled shader engine (default) | Smooth 120fps animations, no jank |
+| **Dot Shorthand Syntax** | `variant: .primary` instead of `AppButtonVariant.primary` | Cleaner, more readable Dart 3.13 code |
+| **Pattern Matching** | `if (result case Success(:final data))` | Exhaustive, type-safe destructuring |
 
 ---
 
@@ -112,24 +110,22 @@ This boilerplate is built on **2026 best practices** for maximum productivity:
 
 ### 📱 State & Navigation
 
-- ✅ Type-safe GoRouter 17.x
+- ✅ Type-safe GoRouter 18.x
 - ✅ Auth Guards & Redirects
 - ✅ Deep Links (Universal Links)
 - ✅ Event-driven Startup Logic
-- ✅ Reactive Forms
 - ✅ Flutter Hooks Integration
 
 </td>
 <td width="33%">
 
-### 🌐 Networking & Caching
+### 🌐 Networking
 
 - ✅ Dio with Interceptors
-- ✅ **Offline-First Caching (Drift)** ✨2026
-- ✅ **Stale-While-Revalidate** ✨2026
-- ✅ Auto Token Refresh & Retry
-- ✅ HTTP/3 & Brotli Support
-- ✅ ETag Caching
+- ✅ Single-Flight 401 Token Refresh
+- ✅ Redacted Debug Logging
+- ✅ HTTP/3 & Brotli Support (Native Adapter)
+- ✅ Explicit `decode` & `*NoContent` API Client
 
 </td>
 </tr>
@@ -139,10 +135,8 @@ This boilerplate is built on **2026 best practices** for maximum productivity:
 ### 💾 Storage
 
 - ✅ Secure Storage (Encrypted)
-- ✅ SQLite (Drift ORM)
 - ✅ SharedPreferences
 - ✅ Fresh Install Handler (iOS)
-- ✅ Cache Expiry Management
 
 </td>
 <td width="33%">

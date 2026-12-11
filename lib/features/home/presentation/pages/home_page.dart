@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:riverpod_go_router_boilerplate/app/router/app_router.dart';
+import 'package:riverpod_go_router_boilerplate/app/router/routes.dart';
 import 'package:riverpod_go_router_boilerplate/core/core.dart';
 import 'package:riverpod_go_router_boilerplate/features/auth/domain/entities/user.dart';
 import 'package:riverpod_go_router_boilerplate/features/auth/presentation/providers/auth_notifier.dart';
@@ -21,7 +21,7 @@ class HomePage extends HookConsumerWidget {
 
     // Track screen view once on mount
     useOnMount(() {
-      ref.read(analyticsServiceProvider).logScreenView(screenName: 'home');
+      ref.read(analyticsSinkProvider).logScreenView('home');
     });
 
     return Scaffold(
@@ -31,7 +31,7 @@ class HomePage extends HookConsumerWidget {
           const ConnectivityIndicator(),
           AppIconButton(
             icon: Icons.settings_outlined,
-            onPressed: () => context.pushRoute(AppRoute.settings),
+            onPressed: () => const SettingsRoute().go(context),
           ),
         ],
       ),

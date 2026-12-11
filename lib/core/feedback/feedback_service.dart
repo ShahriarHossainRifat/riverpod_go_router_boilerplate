@@ -2,13 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_go_router_boilerplate/app/router/app_router.dart';
 import 'package:riverpod_go_router_boilerplate/core/feedback/feedback_config.dart';
 import 'package:riverpod_go_router_boilerplate/core/widgets/spacing.dart';
 
+/// Global root navigator key shared between the router and overlay services.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 /// Service for showing dialogs and snackbars without BuildContext.
 ///
-/// Uses the global [rootNavigatorKey] from GoRouter to access the overlay.
+/// Uses the global [rootNavigatorKey] to access the root overlay.
 class FeedbackService {
   /// Creates a [FeedbackService] instance.
   new();
@@ -201,7 +203,7 @@ class FeedbackService {
     final navigator = _navigator;
     if (navigator == null) return null;
 
-    return showModalBottomSheet<T>(
+    return await showModalBottomSheet<T>(
       context: navigator.context,
       isDismissible: isDismissible,
       enableDrag: enableDrag,

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:riverpod_go_router_boilerplate/app/router/app_router.dart';
+import 'package:riverpod_go_router_boilerplate/app/router/routes.dart';
 import 'package:riverpod_go_router_boilerplate/core/core.dart';
 
 /// Error page shown when a route is not found (404).
@@ -38,22 +38,19 @@ class ErrorPage extends StatelessWidget {
     );
   }
 
-  /// Builds the error icon/animation container.
+  /// Builds the error icon container.
   Widget _buildErrorIcon(BuildContext context) {
     final colorScheme = context.colorScheme;
-    return LottieAnimationWidget(
-      assetPath: Assets.errorAnimation,
-      fallback: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: colorScheme.errorContainer,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.error_outline,
-          size: AppConstants.iconSizeXL,
-          color: colorScheme.error,
-        ),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        Icons.error_outline,
+        size: AppConstants.iconSizeXL,
+        color: colorScheme.error,
       ),
     );
   }
@@ -97,7 +94,7 @@ class ErrorPage extends StatelessWidget {
   /// Builds the home navigation button.
   Widget _buildHomeButton(BuildContext context) {
     return AppButton(
-      onPressed: () => context.goRoute(.home),
+      onPressed: () => const HomeRoute().go(context),
       icon: Icons.home,
       label: 'Go Home',
     );

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:meta/meta.dart' show immutable;
 
 /// A type-safe Result monad for handling success/failure outcomes.
 ///
@@ -89,12 +89,10 @@ sealed class Result<T> {
   }
 
   /// Chain another Result-returning operation.
-  Future<Result<R>> flatMap<R>(
-    Future<Result<R>> Function(T data) transform,
-  ) async {
+  Future<Result<R>> flatMap<R>(Future<Result<R>> Function(T data) transform) {
     return switch (this) {
       Success(:final data) => transform(data),
-      Failure(:final error) => Failure(error),
+      Failure(:final error) => Future.value(Failure(error)),
     };
   }
 

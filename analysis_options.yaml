@@ -38,5 +38,11 @@ linter:
     sort_pub_dependencies: false
     # Modern Dart (3.13+) does not allow final on formal parameters
     avoid_final_parameters: true
+    # Allow catch-all (on Object / catch) at network, storage, and UI boundaries
+    # so programming errors like TypeError from malformed JSON cannot leak uncaught.
+    avoid_catches_without_on_clauses: false
+    avoid_positional_boolean_parameters: false
+    cascade_invocations: false
     discarded_futures: false
+    flutter_style_todos: false
     use_setters_to_change_properties: false

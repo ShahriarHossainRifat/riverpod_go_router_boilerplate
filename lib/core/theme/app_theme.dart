@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:riverpod_go_router_boilerplate/core/theme/app_colors.dart';
+import 'package:riverpod_go_router_boilerplate/core/theme/app_tokens.dart';
 import 'package:riverpod_go_router_boilerplate/core/theme/app_typography.dart';
 
 /// App theme configuration.
@@ -69,10 +70,11 @@ abstract class AppTheme {
         ),
       );
 
-  /// Common text button style.
+  /// Common text button style (does NOT force infinite width so inline
+  /// buttons inside Rows and AlertDialog actions lay out cleanly).
   static final TextButtonThemeData _textButtonTheme = TextButtonThemeData(
     style: TextButton.styleFrom(
-      minimumSize: _buttonMinSize,
+      minimumSize: const Size(48, 48),
       shape: RoundedRectangleBorder(borderRadius: .circular(_buttonRadius)),
     ),
   );
@@ -101,39 +103,37 @@ abstract class AppTheme {
   // PUBLIC THEMES
   // ─────────────────────────────────────────────────────────────────────────────
 
-  /// Light theme.
-  static ThemeData get light {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: .light,
-      colorScheme: _lightColorScheme,
-      textTheme: AppTypography.textTheme,
-      appBarTheme: _appBarTheme,
-      filledButtonTheme: _filledButtonTheme,
-      outlinedButtonTheme: _outlinedButtonTheme,
-      textButtonTheme: _textButtonTheme,
-      inputDecorationTheme: _inputDecorationTheme,
-      cardTheme: _cardTheme,
-      snackBarTheme: _snackBarTheme,
-    );
-  }
+  /// Cached light theme.
+  static final ThemeData light = ThemeData(
+    useMaterial3: true,
+    brightness: .light,
+    colorScheme: _lightColorScheme,
+    textTheme: AppTypography.textTheme,
+    appBarTheme: _appBarTheme,
+    filledButtonTheme: _filledButtonTheme,
+    outlinedButtonTheme: _outlinedButtonTheme,
+    textButtonTheme: _textButtonTheme,
+    inputDecorationTheme: _inputDecorationTheme,
+    cardTheme: _cardTheme,
+    snackBarTheme: _snackBarTheme,
+    extensions: const [AppTokens.light],
+  );
 
-  /// Dark theme.
-  static ThemeData get dark {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: .dark,
-      colorScheme: _darkColorScheme,
-      textTheme: AppTypography.textTheme,
-      appBarTheme: _appBarTheme,
-      filledButtonTheme: _filledButtonTheme,
-      outlinedButtonTheme: _outlinedButtonTheme,
-      textButtonTheme: _textButtonTheme,
-      inputDecorationTheme: _inputDecorationTheme,
-      cardTheme: _cardTheme,
-      snackBarTheme: _snackBarTheme,
-    );
-  }
+  /// Cached dark theme.
+  static final ThemeData dark = ThemeData(
+    useMaterial3: true,
+    brightness: .dark,
+    colorScheme: _darkColorScheme,
+    textTheme: AppTypography.textTheme,
+    appBarTheme: _appBarTheme,
+    filledButtonTheme: _filledButtonTheme,
+    outlinedButtonTheme: _outlinedButtonTheme,
+    textButtonTheme: _textButtonTheme,
+    inputDecorationTheme: _inputDecorationTheme,
+    cardTheme: _cardTheme,
+    snackBarTheme: _snackBarTheme,
+    extensions: const [AppTokens.dark],
+  );
 
   // ─────────────────────────────────────────────────────────────────────────────
   // COLOR SCHEMES

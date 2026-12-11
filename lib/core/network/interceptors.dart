@@ -3,72 +3,59 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_go_router_boilerplate/core/constants/app_constants.dart';
 import 'package:riverpod_go_router_boilerplate/core/constants/storage_keys.dart';
 import 'package:riverpod_go_router_boilerplate/core/storage/secure_storage.dart';
 import 'package:riverpod_go_router_boilerplate/core/utils/logger.dart';
 
 /// Callback type for token refresh logic.
-/// Returns true if refresh was successful, false otherwise.
-/// Implement this to call your backend's refresh token endpoint.
+///
+/// Returns `true` if refresh succeeded and new tokens were saved via
+/// [saveTokens], `false` otherwise.
 typedef TokenRefreshCallback = Future<bool> Function(
   String? refreshToken,
   Future<void> Function(String accessToken, String? refreshToken) saveTokens,
 );
 
-/// Callback type for handling authentication failures.
-/// Called when token refresh fails and the user needs to re-authenticate.
-typedef OnAuthFailureCallback = void Function();
+/// Callback type for handling unrecoverable authentication failures.
+typedef OnAuthFailureCallback = FutureOr<void> Function();
 
-/// Interceptor for adding authentication headers and handling token refresh.
+/// Interceptor for attaching Bearer tokens and performing single-flight
+/// token refresh on HTTP 401 responses.
 ///
-/// Uses a [Completer] to ensure concurrent 401 responses wait for the same
-/// refresh operation, preventing multiple simultaneous refresh attempts.
-///
-/// The refresh logic is injectable via [onRefreshToken] callback, allowing
-/// you to customize the refresh behavior for your specific backend.
-///
-/// When refresh fails, [onAuthFailure] is called to trigger logout/redirect.
-///
-/// Example:
-/// ```dart
-/// AuthInterceptor(
-///   ref,
-///   parentDio: dio,
-///   onRefreshToken: (refreshToken, saveTokens) async {
-///     final response = await Dio().post('/auth/refresh', data: {'token': refreshToken});
-///     await saveTokens(response.data['access_token'], response.data['refresh_token']);
-///     return true;
-///   },
-///   onAuthFailure: () {
-///     // Trigger logout, this will update session state and redirect to login
-///     ref.read(authProvider.notifier).logout();
-///   },
-/// )
-/// ```
-class AuthInterceptor extends QueuedInterceptor {
+/// Design invariants:
+/// - Extends [Interceptor] (not `QueuedInterceptor`) so concurrent requests
+///   share a single in-flight [Completer] without deadlocking Dio's queue.
+/// - Retries execute through [retryDio] (a separate [Dio] instance without
+///   [AuthInterceptor]) and set [retriedExtraKey] so a 401 never loops.
+/// - Requests with `extra[skipAuthExtraKey] == true` bypass token attachment
+///   and 401 refresh handling (e.g. login/refresh endpoints).
+class AuthInterceptor extends Interceptor {
   /// Creates an [AuthInterceptor] instance.
   new(
     this._ref, {
-    required this.parentDio,
+    required this.retryDio,
     this.onRefreshToken,
     this.onAuthFailure,
   });
 
+  /// Request `extra` key to skip auth header injection and 401 refresh.
+  static const String skipAuthExtraKey = 'skipAuth';
+
+  /// Request `extra` key marking a request that was already retried once.
+  static const String retriedExtraKey = '__auth_retried__';
+
   final Ref _ref;
 
-  /// The parent Dio instance used for retrying requests.
-  final Dio parentDio;
+  /// Dedicated Dio instance (without [AuthInterceptor]) used to replay
+  /// requests after a successful token refresh.
+  final Dio retryDio;
 
-  /// Optional callback for custom token refresh logic.
+  /// Optional callback implementing backend token refresh.
   final TokenRefreshCallback? onRefreshToken;
 
-  /// Optional callback triggered when authentication fails permanently.
-  /// Use this to logout the user and redirect to login.
+  /// Optional callback invoked when refresh fails and tokens are cleared.
   final OnAuthFailureCallback? onAuthFailure;
 
-  /// Completer for coordinating concurrent refresh requests.
-  /// Multiple 401 responses will wait on the same completer.
   Completer<bool>? _refreshCompleter;
 
   @override
@@ -76,10 +63,15 @@ class AuthInterceptor extends QueuedInterceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.extra[skipAuthExtraKey] == true) {
+      handler.next(options);
+      return;
+    }
+
     final storage = _ref.read(secureStorageProvider);
     final token = await storage.read(key: StorageKeys.accessToken);
 
-    if (token != null) {
+    if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = 'Bearer $token';
     }
 
@@ -91,170 +83,172 @@ class AuthInterceptor extends QueuedInterceptor {
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
-    if (err.response?.statusCode != 401) {
-      return handler.next(err);
+    final options = err.requestOptions;
+    final isUnauthorized = err.response?.statusCode == 401;
+    final skipAuth = options.extra[skipAuthExtraKey] == true;
+    final alreadyRetried = options.extra[retriedExtraKey] == true;
+
+    if (!isUnauthorized || skipAuth || alreadyRetried) {
+      handler.next(err);
+      return;
     }
 
-    // Check if a refresh is already in progress
-    if (_refreshCompleter != null) {
-      // Wait for the ongoing refresh to complete
-      final refreshed = await _refreshCompleter!.future;
+    // Coalesce concurrent 401s onto a single in-flight refresh operation.
+    final ongoingRefresh = _refreshCompleter;
+    if (ongoingRefresh != null) {
+      final refreshed = await ongoingRefresh.future;
       if (refreshed) {
-        // Retry the request with new token
-        try {
-          final response = await _retryRequest(err.requestOptions);
-          return handler.resolve(response);
-        } catch (e) {
-          return handler.next(err);
-        }
+        await _retryAndResolve(options, err, handler);
+        return;
       }
-      return handler.next(err);
+      handler.next(err);
+      return;
     }
 
-    // Start a new refresh operation
-    _refreshCompleter = Completer<bool>();
+    final completer = Completer<bool>();
+    _refreshCompleter = completer;
 
+    var refreshed = false;
     try {
-      final refreshed = await _refreshToken();
-      _refreshCompleter!.complete(refreshed);
+      refreshed = await _refreshToken();
+    } on Object catch (_) {
+      refreshed = false;
+    } finally {
       _refreshCompleter = null;
-
-      if (refreshed) {
-        final response = await _retryRequest(err.requestOptions);
-        return handler.resolve(response);
-      } else {
-        await _handleAuthFailure();
+      if (!completer.isCompleted) {
+        completer.complete(refreshed);
       }
-    } catch (e) {
-      _refreshCompleter?.complete(false);
-      _refreshCompleter = null;
-      await _handleAuthFailure();
     }
 
+    if (refreshed) {
+      await _retryAndResolve(options, err, handler);
+      return;
+    }
+
+    await _handleAuthFailure();
     handler.next(err);
   }
 
-  Future<bool> _refreshToken() async {
-    final storage = _ref.read(secureStorageProvider);
-    final refreshToken = await storage.read(key: StorageKeys.refreshToken);
-
-    if (refreshToken == null || onRefreshToken == null) {
-      return false;
-    }
-
+  Future<void> _retryAndResolve(
+    RequestOptions options,
+    DioException originalError,
+    ErrorInterceptorHandler handler,
+  ) async {
     try {
-      return await onRefreshToken!(refreshToken, (
-        accessToken,
-        newRefreshToken,
-      ) async {
-        await storage.write(key: StorageKeys.accessToken, value: accessToken);
-        if (newRefreshToken != null) {
-          await storage.write(
-            key: StorageKeys.refreshToken,
-            value: newRefreshToken,
-          );
-        }
-      });
-    } catch (e) {
-      return false;
+      final storage = _ref.read(secureStorageProvider);
+      final token = await storage.read(key: StorageKeys.accessToken);
+      final retryOptions = options.copyWith(
+        headers: {
+          ...options.headers,
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        },
+        extra: {...options.extra, retriedExtraKey: true},
+      );
+      final response = await retryDio.fetch<Object?>(retryOptions);
+      handler.resolve(response);
+    } on DioException catch (retryError) {
+      handler.next(retryError);
+    } on Object catch (_) {
+      handler.next(originalError);
     }
   }
 
-  Future<Response<dynamic>> _retryRequest(RequestOptions options) async {
+  Future<bool> _refreshToken() async {
+    final refreshCallback = onRefreshToken;
+    if (refreshCallback == null) {
+      return false;
+    }
+
     final storage = _ref.read(secureStorageProvider);
-    final token = await storage.read(key: StorageKeys.accessToken);
-    options.headers['Authorization'] = 'Bearer $token';
-    return parentDio.fetch(options);
+    final refreshToken = await storage.read(key: StorageKeys.refreshToken);
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return false;
+    }
+
+    return await refreshCallback(refreshToken, (
+      accessToken,
+      newRefreshToken,
+    ) async {
+      await storage.write(key: StorageKeys.accessToken, value: accessToken);
+      if (newRefreshToken != null) {
+        await storage.write(
+          key: StorageKeys.refreshToken,
+          value: newRefreshToken,
+        );
+      }
+    });
   }
 
   Future<void> _handleAuthFailure() async {
-    await _clearTokens();
-
-    // Notify about auth failure (triggers logout and redirect)
-    if (onAuthFailure != null) {
-      onAuthFailure!();
-    }
-    // Note: We do NOT invalidate authProvider here to avoid circular dependency errors.
-    // The auth provider will detect missing tokens on next build/read.
-  }
-
-  Future<void> _clearTokens() async {
     final storage = _ref.read(secureStorageProvider);
     await storage.delete(key: StorageKeys.accessToken);
     await storage.delete(key: StorageKeys.refreshToken);
+    await onAuthFailure?.call();
   }
 }
 
-/// Interceptor for retrying failed requests with exponential backoff.
-class RetryInterceptor extends Interceptor {
-  /// Creates a [RetryInterceptor] instance.
-  new(
-    this._dio, {
-    this.maxRetries = AppConstants.maxRetryAttempts,
-    this.retryDelays,
-  });
-
-  final Dio _dio;
-
-  /// Maximum number of retry attempts.
-  final int maxRetries;
-
-  /// Optional list of delays between retries.
-  final List<Duration>? retryDelays;
-
-  static const _retryKey = 'retry_count';
-
-  List<Duration> get _delays => retryDelays ?? AppConstants.retryDelays;
-
-  @override
-  Future<void> onError(
-    DioException err,
-    ErrorInterceptorHandler handler,
-  ) async {
-    if (!_shouldRetry(err)) {
-      return handler.next(err);
-    }
-
-    final retryCount = err.requestOptions.extra[_retryKey] as int? ?? 0;
-    if (retryCount >= maxRetries) {
-      return handler.next(err);
-    }
-
-    final delay = _delays[retryCount.clamp(0, _delays.length - 1)];
-    await Future<void>.delayed(delay);
-
-    try {
-      err.requestOptions.extra[_retryKey] = retryCount + 1;
-      final response = await _dio.fetch<dynamic>(err.requestOptions);
-      return handler.resolve(response);
-    } on DioException catch (e) {
-      return handler.next(e);
-    }
-  }
-
-  bool _shouldRetry(DioException err) {
-    return err.type == DioExceptionType.connectionTimeout ||
-        err.type == DioExceptionType.sendTimeout ||
-        err.type == DioExceptionType.receiveTimeout ||
-        err.type == DioExceptionType.connectionError ||
-        (err.response?.statusCode != null && err.response!.statusCode! >= 500);
-  }
-}
-
-/// Interceptor for logging requests and responses in debug mode.
+/// Interceptor for logging sanitized HTTP requests and responses in debug mode.
+///
+/// Redacts sensitive headers and body fields (passwords, tokens, secrets) so
+/// credentials never leak into device or CI logs.
 class LoggingInterceptor extends Interceptor {
   /// Creates a [LoggingInterceptor] instance.
   new(this._ref);
+
   final Ref _ref;
 
+  static const Set<String> _sensitiveKeys = {
+    'authorization',
+    'cookie',
+    'set-cookie',
+    'x-api-key',
+    'api_key',
+    'apikey',
+    'password',
+    'current_password',
+    'new_password',
+    'confirm_password',
+    'token',
+    'access_token',
+    'refresh_token',
+    'id_token',
+    'secret',
+    'client_secret',
+    'otp',
+    'pin',
+    'cvv',
+  };
+
+  /// Placeholder used in place of redacted values.
+  static const String redactedValue = '[REDACTED]';
+
   AppLogger get _logger => _ref.read(loggerProvider);
+
+  /// Recursively redact sensitive keys from maps and lists.
+  @visibleForTesting
+  static Object? redact(Object? value) {
+    if (value is Map) {
+      return value.map((key, entryValue) {
+        final keyStr = key.toString().toLowerCase();
+        if (_sensitiveKeys.contains(keyStr)) {
+          return MapEntry(key, redactedValue);
+        }
+        return MapEntry(key, redact(entryValue));
+      });
+    }
+    if (value is List) {
+      return value.map(redact).toList();
+    }
+    return value;
+  }
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     if (kDebugMode) {
       _logger.d('→ ${options.method} ${options.uri}');
       if (options.data != null) {
-        _logger.d('   Body: ${options.data}');
+        _logger.d('   Body: ${redact(options.data)}');
       }
     }
     handler.next(options);

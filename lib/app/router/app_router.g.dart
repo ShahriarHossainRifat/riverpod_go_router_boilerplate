@@ -8,29 +8,29 @@ part of 'app_router.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Provider for the app router.
+/// Provider for the app [GoRouter].
 ///
-/// Uses [appLifecycleListenableProvider] to refresh when lifecycle state changes.
-/// Also watches [sessionStateProvider] for immediate redirection on auth changes.
-/// This enables reactive routing based on session state, maintenance mode, etc.
+/// Built once and kept alive. Reactive redirects are driven via
+/// `GoRouter.refreshListenable` fed by `ref.listen` — never `ref.watch` —
+/// so auth or lifecycle changes never destroy and recreate the router.
 
 @ProviderFor(appRouter)
 final appRouterProvider = AppRouterProvider._();
 
-/// Provider for the app router.
+/// Provider for the app [GoRouter].
 ///
-/// Uses [appLifecycleListenableProvider] to refresh when lifecycle state changes.
-/// Also watches [sessionStateProvider] for immediate redirection on auth changes.
-/// This enables reactive routing based on session state, maintenance mode, etc.
+/// Built once and kept alive. Reactive redirects are driven via
+/// `GoRouter.refreshListenable` fed by `ref.listen` — never `ref.watch` —
+/// so auth or lifecycle changes never destroy and recreate the router.
 
 final class AppRouterProvider
     extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
     with $Provider<GoRouter> {
-  /// Provider for the app router.
+  /// Provider for the app [GoRouter].
   ///
-  /// Uses [appLifecycleListenableProvider] to refresh when lifecycle state changes.
-  /// Also watches [sessionStateProvider] for immediate redirection on auth changes.
-  /// This enables reactive routing based on session state, maintenance mode, etc.
+  /// Built once and kept alive. Reactive redirects are driven via
+  /// `GoRouter.refreshListenable` fed by `ref.listen` — never `ref.watch` —
+  /// so auth or lifecycle changes never destroy and recreate the router.
   AppRouterProvider._()
     : super(
         from: null,
@@ -64,4 +64,4 @@ final class AppRouterProvider
   }
 }
 
-String _$appRouterHash() => r'95f16d2c86f774dd14052b851e50a47fc55fae3b';
+String _$appRouterHash() => r'03f037507aa20adbb4f2cace789b79d38e645b81';

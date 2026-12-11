@@ -1,8 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:riverpod_go_router_boilerplate/app/router/app_router.dart';
-import 'package:riverpod_go_router_boilerplate/core/session/session.dart';
 
 /// BuildContext extension methods for common operations.
 extension BuildContextExtensions on BuildContext {
@@ -132,83 +128,4 @@ extension BuildContextExtensions on BuildContext {
   /// If the user is authenticated, navigates to [authenticatedRoute].
   /// Otherwise, navigates to [unauthenticatedRoute] (typically login).
   ///
-  /// **Requires [widgetRef]** - Pass the WidgetRef from your ConsumerWidget/HookConsumerWidget
-  ///
-  /// Example:
-  /// ```dart
-  /// context.pushRouteIfAuthenticatedElse(
-  ///   widgetRef: ref,
-  ///   authenticatedRoute: AppRoute.settings,
-  ///   unauthenticatedRoute: AppRoute.login,
-  /// );
-  /// ```
-  void pushRouteIfAuthenticatedElse({
-    required WidgetRef widgetRef,
-    required AppRoute authenticatedRoute,
-    required AppRoute unauthenticatedRoute,
-  }) {
-    final isAuthenticated = widgetRef.read(isAuthenticatedProvider);
-
-    if (isAuthenticated) {
-      push(authenticatedRoute.path);
-    } else {
-      go(unauthenticatedRoute.path);
-    }
-  }
-
-  /// Navigate using [go] based on authentication status.
-  ///
-  /// Similar to [pushRouteIfAuthenticatedElse] but uses [go] for the
-  /// authenticated route (replaces the current route stack).
-  ///
-  /// Example:
-  /// ```dart
-  /// context.goRouteIfAuthenticatedElse(
-  ///   widgetRef: ref,
-  ///   authenticatedRoute: AppRoute.home,
-  ///   unauthenticatedRoute: AppRoute.login,
-  /// );
-  /// ```
-  void goRouteIfAuthenticatedElse({
-    required WidgetRef widgetRef,
-    required AppRoute authenticatedRoute,
-    required AppRoute unauthenticatedRoute,
-  }) {
-    final isAuthenticated = widgetRef.read(isAuthenticatedProvider);
-
-    if (isAuthenticated) {
-      go(authenticatedRoute.path);
-    } else {
-      go(unauthenticatedRoute.path);
-    }
-  }
-
-  /// Execute an action only if the user is authenticated.
-  ///
-  /// If authenticated, executes [action]. Otherwise, navigates to login.
-  /// Useful for protecting actions that require authentication.
-  ///
-  /// **Requires [widgetRef]** - Pass the WidgetRef from your ConsumerWidget/HookConsumerWidget
-  ///
-  /// Example:
-  /// ```dart
-  /// context.executeIfAuthenticatedElse(
-  ///   widgetRef: ref,
-  ///   action: () => sendNotification(),
-  ///   unauthenticatedRoute: AppRoute.login,
-  /// );
-  /// ```
-  void executeIfAuthenticatedElse({
-    required WidgetRef widgetRef,
-    required VoidCallback action,
-    required AppRoute unauthenticatedRoute,
-  }) {
-    final isAuthenticated = widgetRef.read(isAuthenticatedProvider);
-
-    if (isAuthenticated) {
-      action();
-    } else {
-      go(unauthenticatedRoute.path);
-    }
-  }
 }
