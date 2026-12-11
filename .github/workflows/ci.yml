@@ -29,10 +29,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Java ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -46,7 +46,7 @@ jobs:
 
       # Cache pub dependencies keyed on pubspec.lock for instant restores
       - name: Cache pub dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.PUB_CACHE }}
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
@@ -79,14 +79,14 @@ jobs:
         run: flutter test --coverage --reporter=github
 
       - name: Upload coverage artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage/lcov.info
           retention-days: 7
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           file: coverage/lcov.info
           fail_ci_if_error: false
@@ -126,12 +126,12 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Java ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -143,7 +143,7 @@ jobs:
           cache: true
 
       - name: Cache pub dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.PUB_CACHE }}
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
@@ -186,7 +186,7 @@ jobs:
         run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
 
       - name: Upload debug symbols artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debug-symbols
           path: build/debug-info/
@@ -202,7 +202,7 @@ jobs:
           mv app-x86_64-release.apk "${NAME}-v${VERSION}-x86_64.apk"
 
       - name: Upload APK artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-apks
           path: build/app/outputs/flutter-apk/${{ steps.meta.outputs.name }}-*.apk
@@ -222,7 +222,7 @@ jobs:
           } >> $GITHUB_OUTPUT
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.meta.outputs.version }}
           name: Release v${{ steps.meta.outputs.version }}
@@ -269,12 +269,12 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Java ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -286,7 +286,7 @@ jobs:
           cache: true
 
       - name: Cache pub dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.PUB_CACHE }}
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
@@ -324,14 +324,14 @@ jobs:
           mv app-x86_64-debug.apk "${NAME}-v${VERSION}-dev.${BUILD}-x86_64.apk"
 
       - name: Upload APK artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debug-apks
           path: build/app/outputs/flutter-apk/${{ steps.meta.outputs.name }}-*.apk
           retention-days: 14
 
       - name: Create GitHub Pre-release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}
           name: Pre-release v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}
