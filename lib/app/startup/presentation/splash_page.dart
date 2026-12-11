@@ -5,6 +5,7 @@ import 'package:riverpod_go_router_boilerplate/app/startup/app_lifecycle_notifie
 import 'package:riverpod_go_router_boilerplate/app/startup/startup_route_mapper.dart';
 import 'package:riverpod_go_router_boilerplate/core/constants/app_constants.dart';
 import 'package:riverpod_go_router_boilerplate/core/extensions/context_extensions.dart';
+import 'package:riverpod_go_router_boilerplate/core/utils/logger.dart';
 import 'package:riverpod_go_router_boilerplate/core/widgets/async_value_widget.dart';
 import 'package:riverpod_go_router_boilerplate/core/widgets/spacing.dart';
 
@@ -28,7 +29,12 @@ class _SplashPageState extends ConsumerState<SplashPage> {
   @override
   void initState() {
     super.initState();
-    _initializeApp();
+    // Defer provider state mutations until after the first frame completes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _initializeApp();
+      }
+    });
   }
 
   /// Initialize app lifecycle and navigate to appropriate route.
@@ -44,8 +50,12 @@ class _SplashPageState extends ConsumerState<SplashPage> {
       if (mounted) {
         _navigateToInitialRoute();
       }
-    } catch (e) {
-      // Handle initialization errors - log and proceed
+    } on Object catch (e, stackTrace) {
+      AppLogger.instance.e(
+        'Splash initialization failed',
+        error: e,
+        stackTrace: stackTrace,
+      );
       if (mounted) {
         _navigateToInitialRoute();
       }

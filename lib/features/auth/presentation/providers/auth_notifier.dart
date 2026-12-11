@@ -12,12 +12,13 @@ class AuthNotifier extends _$AuthNotifier {
   @override
   Future<User?> build() async {
     ref.read(sessionServiceProvider).registerLogoutExecutor(logout);
-    ref.read(sessionProvider.notifier).setState(const SessionLoading());
 
     final repo = ref.watch(authRepositoryProvider);
     final result = await repo.restoreSession();
     final user = result.dataOrNull;
 
+    // Update decoupled session state after the async boundary (never
+    // synchronously during build()).
     ref
         .read(sessionProvider.notifier)
         .setState(
