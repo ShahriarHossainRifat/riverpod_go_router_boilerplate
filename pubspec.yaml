@@ -19,7 +19,7 @@ dependencies:
   riverpod_annotation: ^4.0.8
 
   # Navigation
-  go_router: ^18.2.0
+  go_router: ^18.2.1
 
   # Networking
   dio: ^5.11.1
@@ -38,7 +38,7 @@ dependencies:
   app_links: ^7.2.2
 
   # UI & UX
-  cupertino_icons: ^1.0.9
+  cupertino_icons: ^2.0.0
   flutter_svg: ^2.5.1
   cached_network_image: ^4.1.1
   shimmer: ^4.0.0
@@ -58,7 +58,7 @@ dev_dependencies:
 
   # Linting & Analysis
   analyzer: ^14.5.0
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0
 
   # Code Generation
   build_runner: ^2.17.1
