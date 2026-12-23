@@ -652,5 +652,25 @@
   "notificationsDisabledFeedback": "Notifications disabled",
   "@notificationsDisabledFeedback": {
     "description": "Feedback message when notifications are disabled"
+  },
+
+  "noInternetConnection": "No internet connection",
+  "@noInternetConnection": {
+    "description": "Banner message shown when the device has no internet connection"
+  },
+
+  "offlineErrorTitle": "You're offline",
+  "@offlineErrorTitle": {
+    "description": "Title shown in the calm offline error state"
+  },
+
+  "offlineErrorSubtitle": "Check your internet connection and try again.",
+  "@offlineErrorSubtitle": {
+    "description": "Subtitle shown in the calm offline error state"
+  },
+
+  "somethingWentWrong": "Something went wrong",
+  "@somethingWentWrong": {
+    "description": "Generic error state heading"
   }
 }

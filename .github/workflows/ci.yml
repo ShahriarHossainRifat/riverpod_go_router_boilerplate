@@ -4,10 +4,21 @@ on:
   pull_request:
   push:
     branches: [main, dev]
+    paths-ignore:
+      - '**.md'
+      - '.agents/**'
+      - 'LICENSE'
+  workflow_dispatch:
+    inputs:
+      use_mocks:
+        description: 'Use mock repositories instead of live API'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Default: read-only
 permissions:
@@ -21,11 +32,12 @@ env:
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # ANALYZE & TEST
-  # Runs on all branches and pull requests
+  # Runs on pull requests, non-docs pushes to main/dev, and manual dispatches
   # ─────────────────────────────────────────────────────────────────────────────
   analyze-test:
     name: Analyze & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -85,6 +97,7 @@ jobs:
   clone-rename-proof:
     name: Clone & Rename Proof (${{ matrix.target_name }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: analyze-test
     strategy:
       fail-fast: false
@@ -120,34 +133,18 @@ jobs:
 
   # ─────────────────────────────────────────────────────────────────────────────
   # BUILD RELEASE APK (main branch only)
-  # Builds release APK and publishes as GitHub Release
-  #
-  # ⚠️ VERSION CONTROL PHILOSOPHY:
-  #
-  # Why we DON'T auto-bump versions in CI:
-  # 1. Versioning decisions are INTENT, not mechanics
-  # 2. Semantic versioning (major.minor.patch) has human meaning
-  # 3. CI should ENFORCE policy, not MAKE policy
-  # 4. Manual bumps prevent version conflicts in PRs
-  # 5. Clear git history shows who intended what release
-  #
-  # Instead: Developers manually update pubspec.yaml, CI validates & deploys
-  #
-  # ✅ Version format: X.Y.Z+N (e.g., 1.0.0+1)
-  #    - X.Y.Z = semantic version (humans control this)
-  #    - +N = build number (optional, for build tracking)
-  #
-  # ❌ CI GUARDRAILS prevent common mistakes:
-  #    - Prevents -dev versions from shipping to main
-  #    - Validates CHANGELOG.md is updated
-  #    - Enforces version consistency across files
-  #
+  # Builds release-signed split-ABI APKs and publishes as GitHub Release
   # ─────────────────────────────────────────────────────────────────────────────
   build-release:
     name: Build Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: analyze-test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
 
     permissions:
       contents: write
@@ -156,12 +153,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - uses: subosito/flutter-action@v2
         with:
@@ -178,11 +181,11 @@ jobs:
             pub-${{ runner.os }}-
 
       - run: flutter pub get
-      - run: dart run build_runner build
 
       - name: Extract project metadata
         id: meta
         run: |
+          set -euo pipefail
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //' | tr -d '[:space:]')
           NAME=$(grep '^name:' pubspec.yaml | sed 's/name: //' | tr -d '[:space:]' | tr '_' '-')
           echo "version=$VERSION" >> $GITHUB_OUTPUT
@@ -190,27 +193,60 @@ jobs:
 
       - name: Validate release version
         run: |
+          set -euo pipefail
           VERSION="${{ steps.meta.outputs.version }}"
           if [[ "$VERSION" == *"-dev"* ]]; then
-            echo "::error::❌ Cannot publish dev version '$VERSION' to main branch"
-            echo "::error::Dev versions can only be published to dev branch"
-            echo "::error::Update pubspec.yaml to remove '-dev' suffix before merging to main"
+            echo "::error::Cannot publish dev version '$VERSION' to main branch"
             exit 1
           fi
-          echo "✅ Version validation passed: $VERSION"
+          echo "Version validation passed: $VERSION"
 
       - name: Validate CHANGELOG.md entry
         run: |
+          set -euo pipefail
           VERSION="${{ steps.meta.outputs.version }}"
-          if ! grep -q "## \[$VERSION\]" CHANGELOG.md; then
-            echo "::error::❌ No CHANGELOG.md entry found for version $VERSION"
-            echo "::error::Add a '## [$VERSION]' section to CHANGELOG.md before releasing"
+          if ! grep -Fq "## [$VERSION]" CHANGELOG.md; then
+            echo "::error::No CHANGELOG.md entry found for version $VERSION"
             exit 1
           fi
-          echo "✅ CHANGELOG.md entry found for $VERSION"
+          echo "CHANGELOG.md entry found for $VERSION"
+
+      - name: Configure Android release signing (required on main)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Missing Android release signing secrets on main (see docs/SECRETS.md)"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
+          echo "Release keystore configured and verified"
+
+      - name: Configure Firebase google-services.json (if secret set)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+            echo "Firebase google-services.json configured"
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON_BASE64 not set; skipping google-services.json decode"
+          fi
 
       - name: Build Release APKs (split per ABI)
-        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info --dart-define=ENV=prod --dart-define=USE_MOCKS=false
 
       - name: Upload debug symbols artifact
         uses: actions/upload-artifact@v7
@@ -221,6 +257,7 @@ jobs:
 
       - name: Rename APKs
         run: |
+          set -euo pipefail
           VERSION="${{ steps.meta.outputs.version }}"
           NAME="${{ steps.meta.outputs.name }}"
           cd build/app/outputs/flutter-apk
@@ -238,10 +275,9 @@ jobs:
       - name: Read changelog entry
         id: changelog
         run: |
+          set -euo pipefail
           VERSION="${{ steps.meta.outputs.version }}"
-          # Extract changelog section for this version
           CHANGELOG=$(sed -n "/## \[${VERSION}\]/,/## \[/p" CHANGELOG.md | sed '$d')
-          # Handle multiline output using EOF delimiter
           {
             echo "content<<EOF"
             echo "$CHANGELOG"
@@ -254,7 +290,7 @@ jobs:
           tag_name: v${{ steps.meta.outputs.version }}
           name: Release v${{ steps.meta.outputs.version }}
           body: |
-            ## 🚀 Release v${{ steps.meta.outputs.version }}
+            ## Release v${{ steps.meta.outputs.version }}
 
             ### What's New
             ${{ steps.changelog.outputs.content }}
@@ -268,12 +304,6 @@ jobs:
             | `armeabi-v7a` | 32-bit ARM | Older Android phones |
             | `x86_64` | 64-bit x86 | Android emulators, Chromebooks |
 
-            ### Installation
-            ```bash
-            # For most modern devices (64-bit ARM)
-            adb install ${{ steps.meta.outputs.name }}-v${{ steps.meta.outputs.version }}-arm64-v8a.apk
-            ```
-
             ---
             **View full changelog**: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)
           files: build/app/outputs/flutter-apk/${{ steps.meta.outputs.name }}-*.apk
@@ -283,28 +313,32 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # BUILD DEBUG APK (dev branch only)
-  # Builds debug APK and publishes as GitHub Pre-release
+  # BUILD DEV PRE-RELEASE APK (on-demand via workflow_dispatch or [build-apk])
+  # Saves CI minutes on routine dev pushes
   # ─────────────────────────────────────────────────────────────────────────────
   build-debug:
-    name: Build Debug APK
+    name: Build Dev Pre-release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: analyze-test
-    if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/dev' && github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]'))
 
     permissions:
       contents: write
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Setup Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - uses: subosito/flutter-action@v2
         with:
@@ -321,11 +355,11 @@ jobs:
             pub-${{ runner.os }}-
 
       - run: flutter pub get
-      - run: dart run build_runner build
 
       - name: Extract project metadata
         id: meta
         run: |
+          set -euo pipefail
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //' | tr -d '[:space:]')
           NAME=$(grep '^name:' pubspec.yaml | sed 's/name: //' | tr -d '[:space:]' | tr '_' '-')
           echo "version=$VERSION" >> $GITHUB_OUTPUT
@@ -334,21 +368,59 @@ jobs:
       - name: Generate build metadata
         id: build
         run: |
+          set -euo pipefail
           echo "number=$(date +%Y%m%d%H%M)" >> $GITHUB_OUTPUT
           echo "sha=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
-      - name: Build Debug APKs (split per ABI)
-        run: flutter build apk --debug --split-per-abi
+      - name: Configure Android release signing (if secrets set)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+            keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
+            echo "Release keystore configured and verified"
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set; falling back to debug signing"
+          fi
+
+      - name: Configure Firebase google-services.json (if secret set)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+            echo "Firebase google-services.json configured"
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON_BASE64 not set; skipping google-services.json decode"
+          fi
+
+      - name: Build Dev Pre-release APKs (split per ABI, AOT release mode)
+        env:
+          USE_MOCKS: ${{ inputs.use_mocks == true && 'true' || 'false' }}
+        run: flutter build apk --release --split-per-abi --dart-define=ENV=dev --dart-define=USE_MOCKS=$USE_MOCKS
 
       - name: Rename APKs
         run: |
+          set -euo pipefail
           VERSION="${{ steps.meta.outputs.version }}"
           NAME="${{ steps.meta.outputs.name }}"
           BUILD="${{ steps.build.outputs.number }}"
           cd build/app/outputs/flutter-apk
-          mv app-arm64-v8a-debug.apk "${NAME}-v${VERSION}-dev.${BUILD}-arm64-v8a.apk"
-          mv app-armeabi-v7a-debug.apk "${NAME}-v${VERSION}-dev.${BUILD}-armeabi-v7a.apk"
-          mv app-x86_64-debug.apk "${NAME}-v${VERSION}-dev.${BUILD}-x86_64.apk"
+          mv app-arm64-v8a-release.apk "${NAME}-v${VERSION}-dev.${BUILD}-arm64-v8a.apk"
+          mv app-armeabi-v7a-release.apk "${NAME}-v${VERSION}-dev.${BUILD}-armeabi-v7a.apk"
+          mv app-x86_64-release.apk "${NAME}-v${VERSION}-dev.${BUILD}-x86_64.apk"
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7
@@ -363,31 +435,21 @@ jobs:
           tag_name: v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}
           name: Pre-release v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}
           body: |
-            ## 🧪 Pre-release v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}
+            ## Pre-release v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}
 
-            > ⚠️ **This is a development build for testing purposes only.**
+            > Development build for testing purposes (`USE_MOCKS=${{ inputs.use_mocks == true && 'true' || 'false' }}`).
 
             ### Build Info
-            - **Branch**: `dev`
+            - **Branch**: `${{ github.ref_name }}`
             - **Commit**: `${{ steps.build.outputs.sha }}`
             - **Build Timestamp**: `${{ steps.build.outputs.number }}`
 
             ### Downloads
-            Choose the APK that matches your device architecture:
-
             | APK | Architecture | Devices |
-            |-----|--------------|--------|
-            | `arm64-v8a` | 64-bit ARM | Most modern Android phones (2017+) |
-            | `armeabi-v7a` | 32-bit ARM | Older Android phones |
-            | `x86_64` | 64-bit x86 | Android emulators, Chromebooks |
-
-            ### ⚡ Testing Notes
-            - This build contains the latest features from the `dev` branch
-            - Use this for testing before release
-            - Report issues on [GitHub Issues](https://github.com/${{ github.repository }}/issues)
-
-            ---
-            **Note**: This build may contain experimental features and should not be used in production.
+            |-----|--------------|---------|
+            | `${{ steps.meta.outputs.name }}-v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}-arm64-v8a.apk` | 64-bit ARM (`arm64-v8a`) | Most modern Android phones (2017+) |
+            | `${{ steps.meta.outputs.name }}-v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}-armeabi-v7a.apk` | 32-bit ARM (`armeabi-v7a`) | Older Android phones |
+            | `${{ steps.meta.outputs.name }}-v${{ steps.meta.outputs.version }}-dev.${{ steps.build.outputs.number }}-x86_64.apk` | 64-bit x86 (`x86_64`) | Android emulators, Chromebooks |
           files: build/app/outputs/flutter-apk/${{ steps.meta.outputs.name }}-*.apk
           draft: false
           prerelease: true

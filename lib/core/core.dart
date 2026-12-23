@@ -21,9 +21,13 @@ export 'hooks/hooks.dart';
 export 'localization/localization.dart';
 // Network
 export 'network/api_client.dart';
+export 'network/api_error_envelope.dart';
 export 'network/dio_provider.dart';
 export 'network/error_converter.dart';
+export 'network/idempotency_key_store.dart';
 export 'network/interceptors.dart';
+export 'network/media_url_resolver.dart';
+export 'network/paginated_result.dart';
 // Observability
 export 'observability/app_observability.dart';
 // Result

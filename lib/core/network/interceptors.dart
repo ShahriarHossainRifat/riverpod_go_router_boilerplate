@@ -36,6 +36,7 @@ class AuthInterceptor extends Interceptor {
     required this.retryDio,
     this.onRefreshToken,
     this.onAuthFailure,
+    this.onTokenRotated,
   });
 
   /// Request `extra` key to skip auth header injection and 401 refresh.
@@ -55,6 +56,10 @@ class AuthInterceptor extends Interceptor {
 
   /// Optional callback invoked when refresh fails and tokens are cleared.
   final OnAuthFailureCallback? onAuthFailure;
+
+  /// Optional callback invoked once whenever a single-flight refresh persists
+  /// a rotated access token.
+  final VoidCallback? onTokenRotated;
 
   Completer<bool>? _refreshCompleter;
 
@@ -177,6 +182,7 @@ class AuthInterceptor extends Interceptor {
           value: newRefreshToken,
         );
       }
+      onTokenRotated?.call();
     });
   }
 

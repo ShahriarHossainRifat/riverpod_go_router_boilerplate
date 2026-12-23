@@ -823,6 +823,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications disabled'**
   String get notificationsDisabledFeedback;
+
+  /// Banner message shown when the device has no internet connection
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection'**
+  String get noInternetConnection;
+
+  /// Title shown in the calm offline error state
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline'**
+  String get offlineErrorTitle;
+
+  /// Subtitle shown in the calm offline error state
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet connection and try again.'**
+  String get offlineErrorSubtitle;
+
+  /// Generic error state heading
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get somethingWentWrong;
 }
 
 class _AppLocalizationsDelegate

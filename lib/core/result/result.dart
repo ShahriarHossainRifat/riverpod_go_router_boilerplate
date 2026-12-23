@@ -209,6 +209,9 @@ final class NetworkException extends AppException {
     super.code,
     super.stackTrace,
     this.statusCode,
+    this.apiErrorCode,
+    this.retryAfterSeconds,
+    this.fieldErrors = const {},
   });
 
   /// Common factory constructors for typical network errors.
@@ -235,8 +238,21 @@ final class NetworkException extends AppException {
     statusCode: 401,
   );
 
-  /// Forbidden (403)
+  /// Whether this exception represents a device-level connectivity failure
+  /// (no internet connection) rather than a server-side HTTP response error.
+  bool get isNoConnection => statusCode == null && code == 'NO_CONNECTION';
+
+  /// HTTP status code returned by the server, if any.
   final int? statusCode;
+
+  /// Raw backend `error_code` parsed from the response body, if present.
+  final String? apiErrorCode;
+
+  /// Cooldown duration in seconds when rate-limited by the backend.
+  final int? retryAfterSeconds;
+
+  /// Per-field validation messages returned by the backend, if any.
+  final Map<String, List<String>> fieldErrors;
 }
 
 /// Authentication-related exceptions.

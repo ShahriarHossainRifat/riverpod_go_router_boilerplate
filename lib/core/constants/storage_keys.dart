@@ -148,4 +148,11 @@ abstract class PrefsKeys {
 
   /// Coach marks completion state.
   static const String coachMarksCompleted = 'coach_marks_completed';
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // NETWORK
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /// Prefix for persisted per-intent `Idempotency-Key` values.
+  static const String idempotencyKeyPrefix = 'idempotency_key_';
 }

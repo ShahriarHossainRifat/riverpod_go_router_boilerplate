@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 /// Environment configuration for the app.
 ///
 /// Configure different settings for `dev`, `staging`, and `prod`. Values can
@@ -8,7 +10,7 @@
 /// ```bash
 /// flutter build apk \
 ///   --dart-define=ENV=prod \
-///   --dart-define=BASE_URL=https://api.myapp.com \
+///   --dart-define=BASE_URL=https://api.example.com \
 ///   --dart-define=API_KEY=your_secret_key
 /// ```
 enum Environment {
@@ -24,13 +26,23 @@ enum Environment {
 
 /// Runtime environment configuration.
 ///
-/// Supports compile-time variables via `--dart-define` for secure production builds,
-/// with fallback to runtime configuration for development flexibility.
+/// Supports compile-time variables via `--dart-define` for secure production
+/// builds, with fallback to runtime configuration for development flexibility.
 ///
-/// **Priority:** Compile-time values (`--dart-define`) take precedence over runtime values.
+/// **Priority:** Compile-time values (`--dart-define`) take precedence over
+/// runtime values passed to [initialize].
+///
+/// **Test safety:** Before [initialize] is called (e.g. in headless unit or
+/// widget tests), [useMockRepositories] defaults to `true` so tests never leak
+/// live network requests.
 class EnvConfig {
   /// Private constructor to prevent instantiation.
   new _();
+
+  static const String _defaultDevBaseUrl = 'https://dev-api.example.com';
+  static const String _defaultStagingBaseUrl =
+      'https://staging-api.example.com';
+  static const String _defaultProdBaseUrl = 'https://api.example.com';
 
   // Compile-time constants sourced from `--dart-define`.
   static const String _dartDefineEnv = String.fromEnvironment('ENV');
@@ -46,47 +58,53 @@ class EnvConfig {
     defaultValue: true,
   );
 
-  static late final Environment _environment;
-  static late final String _baseUrl;
-  static late final String _apiKey;
-  static late final bool _enableLogging;
-  static late final bool _useMockRepositories;
+  static Environment _environment = _dartDefineEnv.isNotEmpty
+      ? _parseEnvironment(_dartDefineEnv)
+      : Environment.dev;
+  static String _baseUrl = _dartDefineBaseUrl.isNotEmpty
+      ? _normalizeBaseUrl(_dartDefineBaseUrl)
+      : _getBaseUrl(_environment);
+  static String _apiKey = _dartDefineApiKey;
+  static bool _enableLogging =
+      _dartDefineEnv.isEmpty || _dartDefineEnableLogging;
+  static bool _useMockRepositories =
+      _dartDefineMocksStr.isEmpty || _dartDefineUseMocks;
 
   /// Whether the config has been initialized.
   static bool _isInitialized = false;
 
   /// Initialize the environment configuration.
   ///
-  /// Call this in `main()` before `runApp()` for runtime configuration in
-  /// development. When compile-time values are provided via `--dart-define`,
-  /// they take precedence and will be used instead of the runtime parameters.
+  /// Call this in `main()` / `bootstrap.dart` before `runApp()`. When
+  /// compile-time values are provided via `--dart-define`, they take
+  /// precedence over the runtime parameters.
+  ///
+  /// Calling [initialize] more than once is a no-op until [resetForTesting] is
+  /// invoked in tests.
   ///
   /// Parameters:
   /// - `environment`: Runtime environment (dev/staging/prod)
-  /// - `useMocks`: Runtime override to enable/disable mocks (null = use default logic)
-  ///
-  /// Example:
-  /// ```dart
-  /// void main() {
-  ///   EnvConfig.initialize(
-  ///     environment: Environment.dev,
-  ///     useMocks: false,  // Use real API
-  ///   );
-  ///   runApp(MyApp());
-  /// }
-  /// ```
-  static void initialize({required Environment environment, bool? useMocks}) {
+  /// - `useMocks`: Runtime override to enable/disable mocks (null = default)
+  /// - `baseUrl`: Optional runtime override for the base API URL
+  static void initialize({
+    required Environment environment,
+    bool? useMocks,
+    String? baseUrl,
+  }) {
     if (_isInitialized) return;
 
-    // Use compile-time environment if provided, otherwise use runtime parameter
+    // Priority: --dart-define=ENV > runtime environment
     _environment = _dartDefineEnv.isNotEmpty
         ? _parseEnvironment(_dartDefineEnv)
         : environment;
 
-    // Use compile-time base URL if provided, otherwise derive from environment
-    _baseUrl = _dartDefineBaseUrl.isNotEmpty
+    // Priority: --dart-define=BASE_URL > runtime baseUrl > environment default
+    final resolvedBaseUrl = _dartDefineBaseUrl.isNotEmpty
         ? _dartDefineBaseUrl
-        : _getBaseUrl(_environment);
+        : (baseUrl != null && baseUrl.trim().isNotEmpty
+              ? baseUrl
+              : _getBaseUrl(_environment));
+    _baseUrl = _normalizeBaseUrl(resolvedBaseUrl);
 
     // API key from compile-time (empty string if not provided)
     _apiKey = _dartDefineApiKey;
@@ -97,21 +115,66 @@ class EnvConfig {
         : _environment != Environment.prod;
 
     // Mock repositories: priority order
-    // 1. Runtime parameter passed to initialize()
-    // 2. Compile-time --dart-define values
+    // 1. Explicit compile-time --dart-define=USE_MOCKS=...
+    // 2. Runtime parameter passed to initialize()
     // 3. Default: use mocks for non-prod, real API for prod
-    if (useMocks != null) {
-      // Explicit runtime override takes precedence
+    if (_dartDefineMocksStr.isNotEmpty) {
+      _useMockRepositories = _dartDefineUseMocks;
+    } else if (useMocks != null) {
       _useMockRepositories = useMocks;
     } else {
-      // Check if USE_MOCKS was explicitly set via --dart-define
-      final hasExplicitMocks = _dartDefineMocksStr.isNotEmpty;
-      _useMockRepositories = (_dartDefineEnv.isNotEmpty || hasExplicitMocks)
-          ? _dartDefineUseMocks
-          : _environment != Environment.prod;
+      _useMockRepositories = _environment != Environment.prod;
     }
 
     _isInitialized = true;
+  }
+
+  /// Reset configuration to uninitialized test defaults.
+  @visibleForTesting
+  static void resetForTesting() {
+    _environment = _dartDefineEnv.isNotEmpty
+        ? _parseEnvironment(_dartDefineEnv)
+        : Environment.dev;
+    _baseUrl = _dartDefineBaseUrl.isNotEmpty
+        ? _normalizeBaseUrl(_dartDefineBaseUrl)
+        : _getBaseUrl(_environment);
+    _apiKey = _dartDefineApiKey;
+    _enableLogging = _dartDefineEnv.isEmpty || _dartDefineEnableLogging;
+    _useMockRepositories = _dartDefineMocksStr.isEmpty || _dartDefineUseMocks;
+    _isInitialized = false;
+  }
+
+  /// Derive the origin URL (`scheme://host[:port]`) from [rawUrl] with no
+  /// path, query, userinfo, or trailing slash, stripping default ports
+  /// (`80` / `443`).
+  static String deriveOriginUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) {
+      return _defaultProdBaseUrl;
+    }
+
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      throw FormatException('Invalid base URL: "$rawUrl"');
+    }
+
+    final scheme = uri.scheme.toLowerCase();
+    final isDefaultPort =
+        (scheme == 'http' && uri.port == 80) ||
+        (scheme == 'https' && uri.port == 443);
+    return Uri(
+      scheme: scheme,
+      host: uri.host,
+      port: (uri.hasPort && !isDefaultPort) ? uri.port : null,
+    ).toString();
+  }
+
+  static String _normalizeBaseUrl(String url) {
+    var trimmed = url.trim();
+    while (trimmed.endsWith('/') && trimmed.length > 1) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    return trimmed;
   }
 
   /// Parse a string into an [Environment]. Accepts common aliases.
@@ -126,13 +189,13 @@ class EnvConfig {
   /// Resolve the default base URL for a given [Environment].
   static String _getBaseUrl(Environment env) {
     return switch (env) {
-      Environment.dev => 'https://dev-api.example.com',
-      Environment.staging => 'https://staging-api.example.com',
-      Environment.prod => 'https://api.example.com',
+      Environment.dev => _defaultDevBaseUrl,
+      Environment.staging => _defaultStagingBaseUrl,
+      Environment.prod => _defaultProdBaseUrl,
     };
   }
 
-  /// Current environment. This value is set after calling [initialize].
+  /// Current environment. Defaults to [Environment.dev] before [initialize].
   static Environment get environment => _environment;
 
   /// Whether the app is running in development mode.
@@ -147,6 +210,9 @@ class EnvConfig {
   /// Base URL for API calls. Derived from environment or `--dart-define`.
   static String get baseUrl => _baseUrl;
 
+  /// Origin URL (`scheme://host[:port]`) with no path or trailing slash.
+  static String get originUrl => deriveOriginUrl(_baseUrl);
+
   /// API key for authenticated requests.
   ///
   /// This will be an empty string when not provided via `--dart-define`.
@@ -158,7 +224,8 @@ class EnvConfig {
 
   /// Whether to use mock repositories instead of remote ones.
   ///
-  /// Defaults to `true` for dev/staging when not overridden by
+  /// Defaults to `true` when [EnvConfig] is uninitialized (safe for tests) or
+  /// for dev/staging unless overridden via [initialize] or
   /// `--dart-define=USE_MOCKS`.
   static bool get useMockRepositories => _useMockRepositories;
 }

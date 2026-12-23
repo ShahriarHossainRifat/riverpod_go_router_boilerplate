@@ -436,4 +436,17 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get notificationsDisabledFeedback =>
       'নোটিফিকেশন নিষ্ক্রিয় করা হয়েছে';
+
+  @override
+  String get noInternetConnection => 'ইন্টারনেট সংযোগ নেই';
+
+  @override
+  String get offlineErrorTitle => 'আপনি অফলাইনে আছেন';
+
+  @override
+  String get offlineErrorSubtitle =>
+      'আপনার ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
+
+  @override
+  String get somethingWentWrong => 'কিছু ভুল হয়েছে';
 }

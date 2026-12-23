@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:riverpod_go_router_boilerplate/core/constants/storage_keys.dart';
+import 'package:riverpod_go_router_boilerplate/core/network/dio_provider.dart';
 import 'package:riverpod_go_router_boilerplate/core/network/interceptors.dart';
 import 'package:riverpod_go_router_boilerplate/core/storage/secure_storage.dart';
 
@@ -151,6 +152,62 @@ void main() {
         expect(responses.every((r) => r.statusCode == 200), isTrue);
       },
     );
+
+    test('fires onTokenRotated once per single-flight refresh and bumps accessTokenVersionProvider', () async {
+      var rotatedCalls = 0;
+
+      final adapter = _FnAdapter((options) async {
+        final auth = options.headers['Authorization'] as String?;
+        if (auth == 'Bearer rotated_token') {
+          return ResponseBody.fromString(
+            jsonEncode({'ok': true}),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        }
+        return ResponseBody.fromString('unauthorized', 401);
+      });
+
+      final retryDio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+        ..httpClientAdapter = adapter;
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+        ..httpClientAdapter = adapter;
+
+      final container = ProviderContainer(
+        overrides: [secureStorageProvider.overrideWithValue(mockStorage)],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(accessTokenVersionProvider), 0);
+
+      final interceptorProvider = Provider<AuthInterceptor>((ref) {
+        return AuthInterceptor(
+          ref,
+          retryDio: retryDio,
+          onRefreshToken: (_, saveTokens) async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            await saveTokens('rotated_token', 'rotated_refresh');
+            return true;
+          },
+          onTokenRotated: () {
+            rotatedCalls++;
+            ref.read(accessTokenVersionProvider.notifier).bump();
+          },
+        );
+      });
+      dio.interceptors.add(container.read(interceptorProvider));
+
+      await Future.wait([
+        dio.get<Object?>('/one'),
+        dio.get<Object?>('/two'),
+        dio.get<Object?>('/three'),
+      ]);
+
+      expect(rotatedCalls, 1);
+      expect(container.read(accessTokenVersionProvider), 1);
+    });
 
     test(
       'clears tokens and invokes onAuthFailure when refresh fails',

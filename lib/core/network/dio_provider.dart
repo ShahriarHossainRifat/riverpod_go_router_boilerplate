@@ -17,6 +17,21 @@ TokenRefreshCallback? tokenRefreshCallback(Ref ref) => null;
 @Riverpod(keepAlive: true)
 OnAuthFailureCallback? onAuthFailureCallback(Ref ref) => null;
 
+/// Monotonic counter incremented once whenever [AuthInterceptor] persists a
+/// rotated access token after a single-flight refresh.
+///
+/// Downstream listeners (such as realtime clients) can listen to this counter
+/// to reconnect with the rotated credential without coupling `core/` to
+/// feature code. Do NOT `ref.watch` this inside [dio].
+@Riverpod(keepAlive: true)
+class AccessTokenVersion extends _$AccessTokenVersion {
+  @override
+  int build() => 0;
+
+  /// Signals that a rotated access token has been written to secure storage.
+  void bump() => state = state + 1;
+}
+
 /// Provider for the main [Dio] HTTP client.
 ///
 /// Uses native platform adapters in release mode:
@@ -49,6 +64,8 @@ Dio dio(Ref ref) {
       retryDio: retryDio,
       onRefreshToken: ref.watch(tokenRefreshCallbackProvider),
       onAuthFailure: ref.watch(onAuthFailureCallbackProvider),
+      onTokenRotated: () =>
+          ref.read(accessTokenVersionProvider.notifier).bump(),
     ),
     if (EnvConfig.enableLogging) LoggingInterceptor(ref),
   ]);
