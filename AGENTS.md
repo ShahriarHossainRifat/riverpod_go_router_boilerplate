@@ -30,11 +30,13 @@ Detailed procedures live in `.agents/skills/`.
 8. Repositories return `Future<Result<T>>` and catch `on Object` at deserialization/IO boundaries so `TypeError` never leaks.
 
 ## 4. Agentic Execution Protocol
-1. **Plan First:** Follow `.agents/skills/plan-first/SKILL.md` (`DISCOVER → CLARIFY → PLAN → IMPLEMENT → VERIFY`). Execute step-by-step; never batch an entire feature blindly.
-2. **Clarify, Don't Guess:** Follow `.agents/skills/clarify/SKILL.md`. Proceed silently only if reversible, intra-feature, and no new external contract. Otherwise stop with one structured `BLOCKED` block and log the answer in `.agents/memory/decisions/`.
-3. **Figma = Logical UI, Not Blind Pixels:** Follow `.agents/skills/figma-logical-ui/SKILL.md`. Map Figma variables to `AppTokens` + adaptive Flutter layouts; verify visually.
-4. **Backend Integration:** Follow `.agents/skills/backend-contract/SKILL.md` for OpenAPI, backend-repo, or sample-JSON inputs.
-5. **Non-Skippable Verification:** Follow `.agents/skills/verify-app/SKILL.md`. A task is **NOT DONE** until `dart run tool/verify.dart` exits `0` after the final edit. Never weaken or delete existing tests to make checks pass.
+1. **Read ADRs Before Planning:** Check `.agents/memory/decisions/` before proposing plans or asking questions (use `.agents/memory/decisions/ADR-0001-backend-integration-template.md` when wiring a new backend). Never silently alter accepted ADRs — escalate contract drift as `BLOCKED`.
+2. **Plan First:** Follow `.agents/skills/plan-first/SKILL.md` (`DISCOVER → CLARIFY → PLAN → IMPLEMENT → VERIFY`). Execute step-by-step; never batch an entire feature blindly.
+3. **Clarify, Don't Guess:** Follow `.agents/skills/clarify/SKILL.md`. Proceed silently only if reversible, intra-feature, and no new external contract. Otherwise stop with one structured `BLOCKED` block and log the answer in `.agents/memory/decisions/`.
+4. **Figma = Logical UI, Not Blind Pixels:** Follow `.agents/skills/figma-logical-ui/SKILL.md`. Map Figma variables to `AppTokens` + adaptive Flutter layouts; verify visually.
+5. **Backend Integration:** Follow `.agents/skills/backend-contract/SKILL.md` for OpenAPI, backend-repo, or sample-JSON inputs.
+6. **Coordinator + Swarm + External Reviewer Workflow:** For non-trivial changes, run: (a) **Coordinator** scopes files, reads ADRs, and drafts the plan; (b) **External Reviewer** (e.g., independent CLI model) critiques the plan for flaws, edge cases, and missing tests before edits start; (c) **Swarm / Focused Execution** lands small atomic steps with one owner per file set; (d) **External Verification** reviews the final diff alongside `dart run tool/verify.dart --check-gen` before opening a PR.
+7. **Non-Skippable Verification:** Follow `.agents/skills/verify-app/SKILL.md`. A task is **NOT DONE** until `dart run tool/verify.dart` exits `0` after the final edit. Never weaken or delete existing tests to make checks pass.
 
 ## 5. Git & Release Law (Mirrors `.github/workflows/ci.yml`)
 - **Branches:** Work on `feat/<name>`, `fix/<name>`, or `chore/<name>` branches (PRs → `dev`; `dev` → `main` only for releases with updated `pubspec.yaml` + `CHANGELOG.md`).
