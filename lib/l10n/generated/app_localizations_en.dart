@@ -434,4 +434,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsDisabledFeedback => 'Notifications disabled';
+
+  @override
+  String get noInternetConnection => 'No internet connection';
+
+  @override
+  String get offlineErrorTitle => 'You\'re offline';
+
+  @override
+  String get offlineErrorSubtitle =>
+      'Check your internet connection and try again.';
+
+  @override
+  String get somethingWentWrong => 'Something went wrong';
 }

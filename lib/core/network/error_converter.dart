@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:riverpod_go_router_boilerplate/core/network/api_error_envelope.dart';
 import 'package:riverpod_go_router_boilerplate/core/result/result.dart';
 
 /// Interface for converting API errors to app exceptions.
@@ -48,30 +49,94 @@ abstract interface class ErrorConverter {
 /// Default error converter for standard REST APIs.
 ///
 /// Expects error responses in one of these formats:
+/// - `{"detail": "Error message", "error_code": "code", "retry_after_seconds": 30}`
 /// - `{"message": "Error message"}`
 /// - `{"error": "Error message"}`
 /// - `{"errors": ["Error 1", "Error 2"]}`
+/// - `{"field_name": ["Validation message"]}`
 class DefaultErrorConverter implements ErrorConverter {
   /// Creates a [DefaultErrorConverter] instance.
   const new();
 
+  static const List<String> _offlineErrorMarkers = [
+    'err_internet_disconnected',
+    'err_network_changed',
+    'err_name_not_resolved',
+    'err_address_unreachable',
+    'failed host lookup',
+    'network is unreachable',
+    'no address associated with hostname',
+    'connection refused',
+    'socketexception',
+  ];
+
+  static bool _looksLikeNoConnection(DioException e) {
+    final haystack = '${e.error ?? ''} ${e.message ?? ''}'.toLowerCase();
+    for (final marker in _offlineErrorMarkers) {
+      if (haystack.contains(marker)) return true;
+    }
+    return false;
+  }
+
+  static int? _parseRetryAfterHeader(Headers? headers) {
+    final raw = headers?.value(HttpHeaders.retryAfterHeader)?.trim();
+    if (raw == null || raw.isEmpty) return null;
+
+    final asSeconds = int.tryParse(raw);
+    if (asSeconds != null) {
+      return asSeconds < 0 ? 0 : asSeconds;
+    }
+
+    try {
+      final date = HttpDate.parse(raw);
+      final seconds = date.difference(DateTime.now().toUtc()).inSeconds;
+      return seconds < 0 ? 0 : seconds;
+    } on Object {
+      return null;
+    }
+  }
+
   @override
   NetworkException convertDioException(DioException e, StackTrace stackTrace) {
+    if (e.error is SocketException || e.error is HandshakeException) {
+      return NetworkException.noConnection();
+    }
     return switch (e.type) {
       DioExceptionType.connectionTimeout ||
       DioExceptionType.sendTimeout ||
       DioExceptionType.receiveTimeout => NetworkException.timeout(),
       DioExceptionType.connectionError => NetworkException.noConnection(),
-      DioExceptionType.badResponse => mapStatusCode(
-        e.response?.statusCode,
-        e.response?.data,
-        stackTrace,
-      ),
-      _ => NetworkException(
-        message: e.message ?? 'Network error occurred',
-        stackTrace: stackTrace,
-      ),
+      DioExceptionType.badResponse => _convertBadResponse(e, stackTrace),
+      _ =>
+        _looksLikeNoConnection(e)
+            ? NetworkException.noConnection()
+            : NetworkException(
+                message: e.message ?? 'Network error occurred',
+                stackTrace: stackTrace,
+              ),
     };
+  }
+
+  NetworkException _convertBadResponse(DioException e, StackTrace stackTrace) {
+    final base = mapStatusCode(
+      e.response?.statusCode,
+      e.response?.data,
+      stackTrace,
+    );
+    if (base.retryAfterSeconds != null) return base;
+
+    final headerRetryAfter = _parseRetryAfterHeader(e.response?.headers);
+    if (headerRetryAfter == null) return base;
+
+    return NetworkException(
+      message: base.message,
+      statusCode: base.statusCode,
+      code: base.code,
+      apiErrorCode: base.apiErrorCode,
+      retryAfterSeconds: headerRetryAfter,
+      fieldErrors: base.fieldErrors,
+      stackTrace: base.stackTrace,
+    );
   }
 
   @override
@@ -97,12 +162,25 @@ class DefaultErrorConverter implements ErrorConverter {
 
   @override
   String? extractErrorMessage(dynamic data) {
-    if (data is Map<String, dynamic>) {
-      // Try common error message field names
-      return data['message'] as String? ??
-          data['error'] as String? ??
-          data['detail'] as String? ??
-          _extractErrors(data['errors']);
+    if (data is Map) {
+      // Check top-level standard message keys before falling back to field
+      // error maps so extra metadata keys never hijack the primary message.
+      for (final key in const ['detail', 'message', 'error']) {
+        final value = data[key];
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+      }
+
+      final errors = _extractErrors(data['errors']);
+      if (errors != null) {
+        return errors;
+      }
+
+      final envelope = ApiErrorEnvelope.tryParse(data);
+      if (envelope?.primaryMessage != null) {
+        return envelope!.primaryMessage;
+      }
     }
     if (data is String) {
       return data;
@@ -112,10 +190,12 @@ class DefaultErrorConverter implements ErrorConverter {
 
   String? _extractErrors(dynamic errors) {
     if (errors is List) {
-      return errors.map((e) => e.toString()).join(', ');
+      final joined = errors.map((e) => e.toString()).join(', ');
+      return joined.isEmpty ? null : joined;
     }
     if (errors is Map) {
-      return errors.values.map((e) => e.toString()).join(', ');
+      final joined = errors.values.map((e) => e.toString()).join(', ');
+      return joined.isEmpty ? null : joined;
     }
     return errors?.toString();
   }
@@ -126,47 +206,51 @@ class DefaultErrorConverter implements ErrorConverter {
     dynamic data,
     StackTrace stackTrace,
   ) {
-    final message = extractErrorMessage(data);
+    final envelope = ApiErrorEnvelope.tryParse(data);
+    final message = extractErrorMessage(data) ?? envelope?.primaryMessage;
 
-    return switch (statusCode) {
-      400 => NetworkException(
-        message: message ?? 'Bad request',
-        statusCode: statusCode,
-        code: 'BAD_REQUEST',
-        stackTrace: stackTrace,
-      ),
-      401 => NetworkException.unauthorized(),
-      403 => NetworkException(
-        message: message ?? 'Forbidden',
-        statusCode: statusCode,
-        code: 'FORBIDDEN',
-        stackTrace: stackTrace,
-      ),
-      404 => NetworkException(
-        message: message ?? 'Not found',
-        statusCode: statusCode,
-        code: 'NOT_FOUND',
-        stackTrace: stackTrace,
-      ),
-      422 => NetworkException(
-        message: message ?? 'Validation failed',
-        statusCode: statusCode,
-        code: 'VALIDATION_ERROR',
-        stackTrace: stackTrace,
-      ),
-      429 => NetworkException(
-        message: message ?? 'Too many requests',
-        statusCode: statusCode,
-        code: 'RATE_LIMITED',
-        stackTrace: stackTrace,
-      ),
-      _ when statusCode != null && statusCode >= 500 =>
-        NetworkException.serverError(statusCode),
-      _ => NetworkException(
-        message: message ?? 'Request failed',
-        statusCode: statusCode,
-        stackTrace: stackTrace,
-      ),
+    if (statusCode == 401 && envelope == null && message == null) {
+      return NetworkException.unauthorized();
+    }
+    if (statusCode != null &&
+        statusCode >= 500 &&
+        envelope == null &&
+        message == null) {
+      return NetworkException.serverError(statusCode);
+    }
+
+    final fallbackCode = switch (statusCode) {
+      400 => 'BAD_REQUEST',
+      401 => 'UNAUTHORIZED',
+      403 => 'FORBIDDEN',
+      404 => 'NOT_FOUND',
+      409 => 'CONFLICT',
+      422 => 'VALIDATION_ERROR',
+      429 => 'RATE_LIMITED',
+      _ when statusCode != null && statusCode >= 500 => 'SERVER_ERROR',
+      _ => null,
     };
+
+    final fallbackMessage = switch (statusCode) {
+      400 => 'Bad request',
+      401 => 'Unauthorized access',
+      403 => 'Forbidden',
+      404 => 'Not found',
+      409 => 'Conflict',
+      422 => 'Validation failed',
+      429 => 'Too many requests',
+      _ when statusCode != null && statusCode >= 500 => 'Server error occurred',
+      _ => 'Request failed',
+    };
+
+    return NetworkException(
+      message: message ?? fallbackMessage,
+      statusCode: statusCode,
+      code: envelope?.errorCode ?? fallbackCode,
+      apiErrorCode: envelope?.errorCode,
+      retryAfterSeconds: envelope?.retryAfterSeconds,
+      fieldErrors: envelope?.fieldErrors ?? const {},
+      stackTrace: stackTrace,
+    );
   }
 }

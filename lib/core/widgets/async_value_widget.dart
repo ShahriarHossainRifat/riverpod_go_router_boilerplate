@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_go_router_boilerplate/core/core.dart';
+import 'package:riverpod_go_router_boilerplate/l10n/generated/app_localizations.dart';
 
 /// Renders loading, error, or data states for a Riverpod [AsyncValue].
 class AsyncValueWidget<T> extends StatelessWidget {
@@ -13,6 +14,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
     this.error,
     this.skipLoadingOnRefresh = true,
     this.skipLoadingOnReload = false,
+    this.preserveDataOnError = false,
   });
 
   /// The async value to render.
@@ -33,6 +35,10 @@ class AsyncValueWidget<T> extends StatelessWidget {
   /// Whether to skip the loading indicator during reload.
   final bool skipLoadingOnReload;
 
+  /// When true and a previous value is available, keeps rendering the stale
+  /// data instead of a full-page error if a background refresh fails.
+  final bool preserveDataOnError;
+
   @override
   Widget build(BuildContext context) {
     return value.when(
@@ -41,6 +47,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
       error: error ?? (e, st) => AppErrorWidget.fromError(error: e),
       skipLoadingOnRefresh: skipLoadingOnRefresh,
       skipLoadingOnReload: skipLoadingOnReload,
+      skipError: preserveDataOnError,
     );
   }
 }
@@ -87,6 +94,11 @@ class LoadingWidget extends StatelessWidget {
 }
 
 /// Error state widget with optional retry action.
+///
+/// When the error is a no-connection [NetworkException] (or a
+/// [NetworkException] while [isOnlineProvider] reports offline), renders a calm
+/// offline state (soft wifi-off icon and localized offline copy) instead of
+/// error-red styling used for server or unexpected failures.
 class AppErrorWidget extends StatelessWidget {
   /// Creates an [AppErrorWidget].
   const new({
@@ -94,12 +106,20 @@ class AppErrorWidget extends StatelessWidget {
     super.key,
     this.onRetry,
     this.icon = Icons.error_outline,
+    this.isOffline = false,
+    this.isNetworkError = false,
   });
 
   /// Builds an [AppErrorWidget] from an error object.
   factory fromError({required Object error, VoidCallback? onRetry}) {
+    final isOffline = error is NetworkException && error.isNoConnection;
     final message = error is AppException ? error.message : error.toString();
-    return AppErrorWidget(message: message, onRetry: onRetry);
+    return AppErrorWidget(
+      message: message,
+      onRetry: onRetry,
+      isOffline: isOffline,
+      isNetworkError: error is NetworkException,
+    );
   }
 
   /// Error message to display.
@@ -111,9 +131,92 @@ class AppErrorWidget extends StatelessWidget {
   /// Icon displayed above the message.
   final IconData icon;
 
+  /// Whether this error explicitly represents a device offline state.
+  final bool isOffline;
+
+  /// Whether this error originated from a [NetworkException].
+  final bool isNetworkError;
+
   @override
   Widget build(BuildContext context) {
+    // Explicit exception offline state always wins over connectivity hints.
+    if (isOffline) {
+      return _buildContent(context, effectiveOffline: true);
+    }
+
+    if (isNetworkError) {
+      var hasProviderScope = true;
+      try {
+        ProviderScope.containerOf(context, listen: false);
+      } on Object {
+        hasProviderScope = false;
+      }
+      if (hasProviderScope) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final isOnline = ref.watch(isOnlineProvider);
+            return _buildContent(context, effectiveOffline: !isOnline);
+          },
+        );
+      }
+    }
+
+    return _buildContent(context, effectiveOffline: false);
+  }
+
+  Widget _buildContent(BuildContext context, {required bool effectiveOffline}) {
     final theme = context.theme;
+    final colorScheme = theme.colorScheme;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+
+    if (effectiveOffline) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHigh,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.wifi_off_rounded,
+                  size: 32,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const VerticalSpace.md(),
+              Text(
+                l10n?.offlineErrorTitle ?? "You're offline",
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const VerticalSpace.sm(),
+              Text(
+                l10n?.offlineErrorSubtitle ??
+                    'Check your internet connection and try again.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (onRetry != null) ...[
+                const VerticalSpace.lg(),
+                OutlinedButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(l10n?.retry ?? 'Retry'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
 
     return Center(
       child: Padding(
@@ -124,16 +227,19 @@ class AppErrorWidget extends StatelessWidget {
             Icon(
               icon,
               size: AppConstants.onboardingIconSize,
-              color: theme.colorScheme.error,
+              color: colorScheme.error,
             ),
             const VerticalSpace.md(),
-            Text('Something went wrong', style: theme.textTheme.titleMedium),
+            Text(
+              l10n?.somethingWentWrong ?? 'Something went wrong',
+              style: theme.textTheme.titleMedium,
+            ),
             const VerticalSpace.sm(),
             Text(
               message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
             if (onRetry != null) ...[
@@ -141,7 +247,7 @@ class AppErrorWidget extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(l10n?.retry ?? 'Retry'),
               ),
             ],
           ],

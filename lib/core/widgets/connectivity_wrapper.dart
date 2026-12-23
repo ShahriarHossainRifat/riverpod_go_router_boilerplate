@@ -1,25 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_go_router_boilerplate/core/core.dart';
+import 'package:riverpod_go_router_boilerplate/l10n/generated/app_localizations.dart';
 
-/// A wrapper widget that shows a "No Internet" banner when connectivity is lost.
+/// A wrapper widget that shows a calm "No internet connection" banner when
+/// connectivity is lost.
 ///
-/// Wrap your app's body with this widget to automatically show/hide
-/// a connectivity status banner.
-///
-/// Example:
-/// ```dart
-/// @override
-/// Widget build(BuildContext context) {
-///   return MaterialApp(
-///     builder: (context, child) {
-///       return ConnectivityWrapper(
-///         child: child ?? const SizedBox.shrink(),
-///       );
-///     },
-///   );
-/// }
-/// ```
+/// Uses a layout-safe [Column] with [AnimatedSize] and conditional
+/// [MediaQuery.removePadding] so the banner pushes content down cleanly
+/// instead of overlaying app bars or bottom navigation.
 class ConnectivityWrapper extends ConsumerWidget {
   /// Creates a [ConnectivityWrapper] widget.
   const new({
@@ -44,21 +33,29 @@ class ConnectivityWrapper extends ConsumerWidget {
 
     if (!showBanner) return child;
 
-    return Stack(
-      children: [
-        // Main content
-        Positioned.fill(child: child),
+    final banner = AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      alignment: bannerPosition == .top
+          ? Alignment.topCenter
+          : Alignment.bottomCenter,
+      child: isOnline
+          ? const SizedBox.shrink()
+          : _OfflineBanner(bannerPosition: bannerPosition),
+    );
 
-        // Offline banner
-        if (!isOnline)
-          Positioned(
-            top: bannerPosition == .top ? 0 : null,
-            bottom: bannerPosition == .bottom ? 0 : null,
-            left: 0,
-            right: 0,
-            child: const _OfflineBanner(),
-          ),
-      ],
+    final body = Expanded(
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: !isOnline && bannerPosition == .top,
+        removeBottom: !isOnline && bannerPosition == .bottom,
+        child: child,
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: bannerPosition == .top ? [banner, body] : [body, banner],
     );
   }
 }
@@ -73,40 +70,43 @@ enum BannerPosition {
 }
 
 class _OfflineBanner extends StatelessWidget {
-  const new();
+  const new({required this.bannerPosition});
+
+  final BannerPosition bannerPosition;
 
   @override
   Widget build(BuildContext context) {
-    final topPadding = MediaQuery.of(context).viewPadding.top;
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final label = l10n?.noInternetConnection ?? 'No internet connection';
 
     return Material(
-      color: colorScheme.error,
+      color: colorScheme.surfaceContainerHighest,
       child: SafeArea(
-        bottom: false,
+        top: bannerPosition == .top,
+        bottom: bannerPosition == .bottom,
         child: Container(
           width: .infinity,
-          padding: .only(
-            top: topPadding > 0 ? 4 : 8,
-            bottom: 8,
-            left: 16,
-            right: 16,
-          ),
+          padding: const .symmetric(horizontal: 16, vertical: 6),
           child: Row(
             mainAxisAlignment: .center,
             children: [
               Icon(
                 Icons.wifi_off_rounded,
-                color: colorScheme.onError,
-                size: AppConstants.connectivityIconSize,
+                color: colorScheme.onSurfaceVariant,
+                size: 14,
               ),
               const HorizontalSpace.sm(),
-              Text(
-                'No Internet Connection',
-                style: TextStyle(
-                  color: colorScheme.onError,
-                  fontWeight: .w500,
-                  fontSize: AppConstants.connectivityFontSize,
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: .w500,
+                    fontSize: 12,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -143,7 +143,7 @@ class ConnectivityIndicator extends ConsumerWidget {
   /// Color when online (defaults to theme's primary color).
   final Color? onlineColor;
 
-  /// Color when offline (defaults to red).
+  /// Color when offline (defaults to error color).
   final Color? offlineColor;
 
   @override

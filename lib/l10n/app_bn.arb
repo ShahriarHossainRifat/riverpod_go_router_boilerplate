@@ -122,5 +122,9 @@
   "onboardingNext": "পরবর্তী",
   "onboardingGetStarted": "শুরু করুন",
   "notificationsEnabledFeedback": "নোটিফিকেশন সক্রিয় করা হয়েছে",
-  "notificationsDisabledFeedback": "নোটিফিকেশন নিষ্ক্রিয় করা হয়েছে"
+  "notificationsDisabledFeedback": "নোটিফিকেশন নিষ্ক্রিয় করা হয়েছে",
+  "noInternetConnection": "ইন্টারনেট সংযোগ নেই",
+  "offlineErrorTitle": "আপনি অফলাইনে আছেন",
+  "offlineErrorSubtitle": "আপনার ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+  "somethingWentWrong": "কিছু ভুল হয়েছে"
 }
