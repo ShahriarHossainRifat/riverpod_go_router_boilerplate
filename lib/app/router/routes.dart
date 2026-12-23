@@ -159,6 +159,11 @@ class SettingsRoute extends GoRouteData with $SettingsRoute {
 
 /// Adaptive shell scaffold: bottom [NavigationBar] on compact widths,
 /// [NavigationRail] on medium/expanded screens.
+///
+/// Wraps both layouts in [PopScope] so system back:
+/// - pops any nested/pushed route first,
+/// - returns from non-Home tab roots back to branch `0` (Home), and
+/// - exits normally when already at the Home root.
 class MainShellScaffold extends StatelessWidget {
   /// Creates a [MainShellScaffold].
   const new({required this.navigationShell, super.key});
@@ -178,52 +183,68 @@ class MainShellScaffold extends StatelessWidget {
       );
     }
 
-    if (isWide) {
-      return Scaffold(
-        body: Row(
-          children: [
-            NavigationRail(
+    final router = GoRouter.of(context);
+    final canPop = navigationShell.currentIndex == 0 || router.canPop();
+
+    final Widget scaffold = isWide
+        ? Scaffold(
+            body: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: navigationShell.currentIndex,
+                  onDestinationSelected: onSelect,
+                  labelType: NavigationRailLabelType.all,
+                  destinations: [
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.home_outlined),
+                      selectedIcon: const Icon(Icons.home),
+                      label: Text(l10n.home),
+                    ),
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.settings_outlined),
+                      selectedIcon: const Icon(Icons.settings),
+                      label: Text(l10n.settings),
+                    ),
+                  ],
+                ),
+                const VerticalDivider(width: 1, thickness: 1),
+                Expanded(child: navigationShell),
+              ],
+            ),
+          )
+        : Scaffold(
+            body: navigationShell,
+            bottomNavigationBar: NavigationBar(
               selectedIndex: navigationShell.currentIndex,
               onDestinationSelected: onSelect,
-              labelType: NavigationRailLabelType.all,
               destinations: [
-                NavigationRailDestination(
+                NavigationDestination(
                   icon: const Icon(Icons.home_outlined),
                   selectedIcon: const Icon(Icons.home),
-                  label: Text(l10n.home),
+                  label: l10n.home,
                 ),
-                NavigationRailDestination(
+                NavigationDestination(
                   icon: const Icon(Icons.settings_outlined),
                   selectedIcon: const Icon(Icons.settings),
-                  label: Text(l10n.settings),
+                  label: l10n.settings,
                 ),
               ],
             ),
-            const VerticalDivider(width: 1, thickness: 1),
-            Expanded(child: navigationShell),
-          ],
-        ),
-      );
-    }
+          );
 
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: onSelect,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: l10n.home,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings),
-            label: l10n.settings,
-          ),
-        ],
-      ),
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (router.canPop()) {
+          router.pop();
+          return;
+        }
+        if (navigationShell.currentIndex != 0) {
+          navigationShell.goBranch(0);
+        }
+      },
+      child: scaffold,
     );
   }
 }
